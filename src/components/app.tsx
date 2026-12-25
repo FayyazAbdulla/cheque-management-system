@@ -6,7 +6,7 @@ import type { Access } from '@/data/types';
 import { t } from '@/i18n/en';
 import { DiaryProvider, useRoute } from './diary';
 import { BottomBar, ToastBar } from './parts';
-import { AddCheque, Alerts, Calendar, Cheques, DealerPage, Home, Months } from './screens';
+import { AddCheque, Alerts, Calendar, Cheques, DealerPage, Home, Months, Profile } from './screens';
 import { Sheets } from './sheets';
 
 const watchSignal = (cb: () => void) => {
@@ -24,7 +24,8 @@ async function keepForOffline() {
     await navigator.serviceWorker.ready;
     const files = performance.getEntriesByType('resource').map((r) => r.name).filter((n) => n.startsWith(`${location.origin}/_next/static/`));
     const cache = await caches.open('diary-v1');
-    await Promise.all(files.map(async (f) => { if (!(await cache.match(f))) await cache.add(f); }));
+    await Promise.all([...new Set(files)].map(async (f) => { if (!(await cache.match(f))) await cache.add(f); }));
+    document.documentElement.dataset.offline = 'ready';
   } catch { /* the diary still works, it just needs a signal to open */ }
 }
 
@@ -37,6 +38,9 @@ function Cover({ children }: { children: ReactNode }) {
     </div>
   );
 }
+
+/** Off unless password sign-in is also switched on in Firebase. */
+const PASSWORD_SIGNIN = process.env.NEXT_PUBLIC_PASSWORD_SIGNIN === '1';
 
 function SignIn({ backend }: { backend: Backend }) {
   const [byPassword, setByPassword] = useState(false);
@@ -53,7 +57,7 @@ function SignIn({ backend }: { backend: Backend }) {
           <button className="go" disabled={busy}>{t.signIn}</button>
         </form>
       ) : <button className="go" disabled={busy} onClick={() => attempt(backend.signInGoogle())}><CircleUserRound aria-hidden />{t.google}</button>}
-      <button className="go2" onClick={() => { setByPassword(!byPassword); setBad(false); }}>{byPassword ? t.useGoogle : t.usePassword}</button>
+      {PASSWORD_SIGNIN && <button className="go2" onClick={() => { setByPassword(!byPassword); setBad(false); }}>{byPassword ? t.useGoogle : t.usePassword}</button>}
       <p className="small">{t.familyOnly}</p>
     </Cover>
   );
@@ -67,7 +71,7 @@ function Screens() {
       {!online && <div className="offline" role="status">{t.noSignal}</div>}
       <main className="stagein">
         {screen === 'add' ? <AddCheque editId={id} /> : screen === 'cheques' ? <Cheques /> : screen === 'calendar' ? <Calendar day={day} />
-          : screen === 'months' ? <Months /> : screen === 'dealer' ? <DealerPage key={id} id={id} /> : screen === 'alerts' ? <Alerts /> : <Home />}
+          : screen === 'months' ? <Months /> : screen === 'dealer' ? <DealerPage key={id} id={id} /> : screen === 'alerts' ? <Alerts /> : screen === 'profile' ? <Profile /> : <Home />}
         <ToastBar />
       </main>
       {screen !== 'add' && <BottomBar screen={screen} />}
@@ -90,8 +94,8 @@ export function App() {
       if (gone) return;
       setBackend(b);
       stop = b.watchAccess(setAccess);
+      if (process.env.NODE_ENV === 'production') void keepForOffline();
     }, () => setFailed(true));
-    if (process.env.NODE_ENV === 'production') void keepForOffline();
     return () => { gone = true; stop(); };
   }, []);
 
@@ -102,6 +106,6 @@ export function App() {
     return <Cover><p className="signbad" role="alert">{t.notApproved}</p><button className="go" onClick={() => void backend.leave()}>{t.otherAccount}</button></Cover>;
   }
   return (
-    <DiaryProvider store={backend.store} name={access.name} leave={backend.leave} waiting={<Waiting />} failed={<Failed />}><Screens /></DiaryProvider>
+    <DiaryProvider store={backend.store} person={access.person} leave={backend.leave} waiting={<Waiting />} failed={<Failed />}><Screens /></DiaryProvider>
   );
 }

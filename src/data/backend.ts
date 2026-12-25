@@ -1,3 +1,4 @@
+import { t } from '@/i18n/en';
 import type { Access, Store } from './types';
 
 /** Practice mode is on until a Firebase project is named in .env.local. */
@@ -20,7 +21,7 @@ export async function loadBackend(): Promise<Backend> {
   const p = await import('./practice-store');
   return {
     store: p.practiceStore,
-    watchAccess: (cb) => { cb({ state: 'open', name: '' }); return () => {}; },
+    watchAccess: (cb) => { cb({ state: 'open', person: { name: t.practiceName, email: t.practice, photo: null } }); return () => {}; },
     signInGoogle: async () => {}, signInPassword: async () => {},
     leave: async () => { p.resetPractice(); return true; },
   };

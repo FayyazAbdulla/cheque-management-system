@@ -1,12 +1,12 @@
 :root {
-  --ink: #1B2A78; --ink-deep: #121D57; --text: #14193A; --mute: #565C7E;
-  --paper: #FFFFFF; --ground: #F1F2FA; --line: #D9DCEE; --yellow: #FFC629;
+  --ink: #17181C; --ink-deep: #0B0C0E; --text: #17181C; --mute: #5F626B;
+  --paper: #FFFFFF; --ground: #F5F4F0; --line: #E4E2DB; --yellow: #FFC629;
   --waiting: #C41E2E; --waiting-bg: #FDE9EA;
   --soon: #B54A00; --soon-bg: #FFEBD9;
-  --coming: #2456C9; --coming-bg: #E6EDFD;
+  --coming: #6B3FD4; --coming-bg: #EFE9FD;
   --paid: #0C7440; --paid-bg: #DFF4E8;
-  --off: #5B6079; --off-bg: #E9EAF1;
-  /* bar segments on the ink header */
+  --off: #5F626B; --off-bg: #ECEBE6;
+  /* bar segments on the dark header */
   --bar-paid: #4FD08B; --bar-to-pay: #FFA24D; --bar-over: #FF5A5F;
   --radius-slip: 12px; --radius-button: 14px; --radius-sheet: 26px;
   --touch: 44px;

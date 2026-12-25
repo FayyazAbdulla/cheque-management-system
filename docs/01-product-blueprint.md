@@ -9,7 +9,7 @@ He gives cheques to wholesale dealers without knowing how much of the month's bu
 | Person | Needs |
 |---|---|
 | Father, main user | See what is left, add a cheque, tick a cheque. Large text, few taps |
-| Brother, helper | The same diary, same data, his own phone |
+| Brother, helper | The same diary on his own phone, with his own approved account |
 
 ## What success looks like
 
@@ -41,7 +41,7 @@ Example: a cheque dated 26 December is deposited on 30 December. From the 27th i
 ## Version 1 features
 
 **Must have**
-- Sign-in for approved family accounts only
+- Sign-in for approved Google accounts only
 - Monthly budget, changeable any time, different for each month
 - Home: money left, paid and to-pay bar, alert ticker, waiting cheques, next 7 days
 - Fast entry with a live budget check and an "over by" warning

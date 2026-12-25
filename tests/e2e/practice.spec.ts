@@ -117,8 +117,21 @@ test('calendar, months, dealer, back button and Escape', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+test('profile shows the account, the budget and every dealer', async ({ page }) => {
+  await page.getByRole('button', { name: 'Profile' }).tap();
+  await expect(page.getByRole('button', { name: /December budget/ })).toContainText('20 lakhs');
+  await expect(page.getByRole('button', { name: /Cheques this month/ })).toContainText('9');
+  await page.getByRole('button', { name: /^Hameed and Sons/ }).tap();
+  await page.getByRole('button', { name: 'Change dealer' }).tap();
+  await page.getByLabel('Hide from new cheques').check();
+  await page.getByRole('button', { name: 'Save dealer' }).tap();
+  await page.goBack();
+  await expect(page.getByRole('button', { name: /^Hameed and Sons/ })).toContainText('Hidden');
+  await page.goto('/?s=add');
+  await expect(page.locator('.dl').getByText('Hameed and Sons')).toHaveCount(0);
+});
 test('opens again with no signal', async ({ page, context }) => {
-  await page.waitForFunction(async () => (await (await caches.open('diary-v1')).keys()).length > 5);
+  await page.locator('html[data-offline=ready]').waitFor({ state: 'attached' });
   await context.setOffline(true);
   await page.reload();
   await expect(left(page)).toHaveText('Rs 335,000');
@@ -128,7 +141,7 @@ for (const [w, h] of [[375, 667], [390, 664], [390, 844], [430, 932]] as const) 
   test(`every screen fits ${w} x ${h}`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    for (const s of ['', '?s=add', '?s=cheques', '?s=calendar&d=2026-12-28', '?s=months', '?s=dealer&id=l', '?s=alerts']) {
+    for (const s of ['', '?s=add', '?s=cheques', '?s=calendar&d=2026-12-28', '?s=months', '?s=dealer&id=l', '?s=alerts', '?s=profile']) {
       await page.goto(`/${s}`);
       const box = page.locator('.scr');
       await expect(box).toBeVisible();

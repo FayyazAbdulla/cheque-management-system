@@ -13,7 +13,7 @@ One phase at a time. A phase is finished only when its checks pass and the repor
 
 ## Phase 1: Lock the door
 
-**Build:** Firebase setup, sign-in, "not on the family list" screen, rules, `add-member.ts`, first deploy with no data.
+**Build:** Firebase setup, sign-in, wrong-account screen, rules, first deploy with no data.
 
 **Done when**
 - [ ] `npm run test:rules` passes. 9 of 9 pass on the local emulator

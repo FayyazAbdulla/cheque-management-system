@@ -26,20 +26,22 @@ if (process.env.NEXT_PUBLIC_USE_EMULATORS === '1') {
 
 // ---------- sign-in ----------
 
-/** Follows sign-in and the family list. Being approved while waiting opens the diary by itself. */
+/** Follows sign-in, then asks the database whether this account may read. The rules decide, not the app. */
 export function watchAccess(onAccess: (a: Access) => void): () => void {
-  let stopMember = () => {};
+  let stopProbe = () => {};
   const stopAuth = onAuthStateChanged(auth, (user) => {
-    stopMember();
-    stopMember = () => {};
+    stopProbe();
+    stopProbe = () => {};
     if (!user) return onAccess({ state: 'signed-out' });
     onAccess({ state: 'loading' });
-    stopMember = onSnapshot(doc(db, 'members', user.uid), { includeMetadataChanges: true }, (s) => {
-      if (s.exists()) onAccess({ state: 'open', name: String(s.data().name ?? user.email ?? '') });
-      else if (!s.metadata.fromCache) onAccess({ state: 'not-approved' });
-    }, () => onAccess({ state: 'not-approved' }));
+    stopProbe = onSnapshot(doc(db, 'settings', 'app'),
+      () => onAccess({
+        state: 'open',
+        person: { name: user.displayName || (user.email ?? '').split('@')[0] || '', email: user.email ?? '', photo: user.photoURL },
+      }),
+      () => onAccess({ state: 'not-approved' }));
   });
-  return () => { stopMember(); stopAuth(); };
+  return () => { stopProbe(); stopAuth(); };
 }
 
 export async function signInGoogle(): Promise<void> {

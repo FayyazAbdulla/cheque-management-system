@@ -13,7 +13,7 @@
     "test:rules": "firebase emulators:exec --only firestore --project demo-cheque-diary \"node --test tests/firestore.rules.test.mjs\"",
     "test:e2e": "playwright test --project=practice",
     "build:practice": "NEXT_PUBLIC_FIREBASE_PROJECT_ID= DIARY_DIST=out-practice next build",
-    "build:emulator": "NEXT_PUBLIC_USE_EMULATORS=1 NEXT_PUBLIC_FIREBASE_API_KEY=demo NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=localhost NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-cheque-diary NEXT_PUBLIC_FIREBASE_APP_ID=demo DIARY_DIST=out-emulator next build",
+    "build:emulator": "NEXT_PUBLIC_USE_EMULATORS=1 NEXT_PUBLIC_PASSWORD_SIGNIN=1 NEXT_PUBLIC_FIREBASE_API_KEY=demo NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=localhost NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-cheque-diary NEXT_PUBLIC_FIREBASE_APP_ID=demo DIARY_DIST=out-emulator next build",
     "test:e2e:synced": "firebase emulators:exec --only auth,firestore --project demo-cheque-diary \"playwright test --project=synced\""
   },
   "dependencies": {

@@ -3,10 +3,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useSearchParams } from 'next/navigation';
 import { addMonths, fillBudgets, formatRs, monthOf, todayInColombo, type Budgets, type Status } from '@/domain/cheques';
 import { SAMPLE_TODAY } from '@/data/sample';
-import type { Dealer, DiaryCheque, DiaryData, Store } from '@/data/types';
+import type { Dealer, DiaryCheque, DiaryData, Person, Store } from '@/data/types';
 import { t } from '@/i18n/en';
 
-export type Screen = 'home' | 'add' | 'cheques' | 'calendar' | 'months' | 'dealer' | 'alerts';
+export type Screen = 'home' | 'add' | 'cheques' | 'calendar' | 'months' | 'dealer' | 'alerts' | 'profile';
 export type SheetState =
   | { kind: 'paid'; id: string } | { kind: 'cheque'; id: string }
   | { kind: 'budget'; month: string } | { kind: 'dealer'; dealer?: Dealer; onSaved?: (d: Dealer) => void };
@@ -26,7 +26,7 @@ interface Diary {
   /** Never awaited by a screen. Shows "Not saved" if the server refuses. */
   send(p: Promise<void>, retry?: () => void): void;
   changeStatus(c: DiaryCheque, status: Status, paidOn: string | null, message: string): void;
-  name: string; leave(): Promise<boolean>;
+  person: Person; leave(): Promise<boolean>;
 }
 /** What was typed, kept for "Try again" when the server refuses a cheque. */
 let keptDraft: Draft | null = null;
@@ -62,8 +62,8 @@ function useToday(practice: boolean): string {
   return today;
 }
 
-export function DiaryProvider({ store, name, leave, waiting, failed, children }: {
-  store: Store; name: string; leave: () => Promise<boolean>; waiting: ReactNode; failed: ReactNode; children: ReactNode;
+export function DiaryProvider({ store, person, leave, waiting, failed, children }: {
+  store: Store; person: Person; leave: () => Promise<boolean>; waiting: ReactNode; failed: ReactNode; children: ReactNode;
 }) {
   const today = useToday(store.practice);
   const month = monthOf(today);
@@ -92,7 +92,7 @@ export function DiaryProvider({ store, name, leave, waiting, failed, children }:
     // Keep offering older months while the oldest stretch we loaded still has something in it.
     const more = !store.practice && data.cheques.some((c) => c.status !== 'given' && monthOf(c.chequeDate) < addMonths(from, 6));
     return {
-      store, today, month, from, name, leave, cheques: data.cheques, dealers: data.dealers, dealerName,
+      store, today, month, from, person, leave, cheques: data.cheques, dealers: data.dealers, dealerName,
       budgets: fillBudgets(data.budgets, from, lastMonth), hasBudget: Object.keys(data.budgets).length > 0,
       loadOlder: more ? () => setFrom(addMonths(from, -6)) : null,
       ensureMonth: (m) => { if (m < from) setFrom(m); },
@@ -106,7 +106,7 @@ export function DiaryProvider({ store, name, leave, waiting, failed, children }:
         });
       },
     };
-  }, [data, from, leave, month, name, send, sheet, store, toast, today]);
+  }, [data, from, leave, month, person, send, sheet, store, toast, today]);
 
   if (broken) return failed;
   if (!value) return waiting;

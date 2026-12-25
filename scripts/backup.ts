@@ -7,7 +7,7 @@ import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 initializeApp({ credential: applicationDefault() });
 const db = getFirestore();
 const all: Record<string, Record<string, unknown>[]> = {};
-for (const name of ['cheques', 'dealers', 'budgets', 'settings', 'members']) {
+for (const name of ['cheques', 'dealers', 'budgets', 'settings']) {
   const snap = await db.collection(name).get();
   all[name] = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }

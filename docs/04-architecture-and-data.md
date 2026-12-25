@@ -15,7 +15,7 @@
    Firestore          the data, locked by firestore.rules
 
  Developer's computer only
-   scripts/ with the Admin SDK: approve a person, back up
+   scripts/ with the Admin SDK: back up
 ```
 
 ## Why there is no server, and where Firebase Admin fits
@@ -54,7 +54,7 @@ src/
   data/           firebase.ts, useDiary.ts, actions.ts, bank-holidays.json
   i18n/           en.ts
   styles/         tokens.css
-scripts/          add-member.ts, backup.ts
+scripts/          backup.ts
 tests/            firestore.rules.test.mjs, e2e/
 firestore.rules   firebase.json
 ```
@@ -88,7 +88,7 @@ With no Firebase project in `.env.local` the app runs in **practice mode** (`src
 
 **`settings/app`**: reserved for later. The app does not use it yet
 
-**`members/{uid}`**: `name`. Written only by script. Its existence is the permission.
+Who may open the diary is one list of addresses in `firestore.rules`. It is not stored in the database.
 
 If he later uses a second bank account whose numbers can overlap, the id must become `account-number`. Do not build that now.
 

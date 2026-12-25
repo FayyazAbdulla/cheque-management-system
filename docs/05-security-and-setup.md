@@ -5,14 +5,16 @@
 | Person | Result |
 |---|---|
 | Has the link only | Sees the sign-in screen. No data is in the page |
-| Signs in with an unknown Google account | "Not on the family list". The rules refuse every read |
-| Father or brother | Full access |
+| Signs in with any other Google account | "This Google account cannot open the diary". The rules refuse every read |
+| An approved Google account | Full access to the one shared diary, on as many phones as they like |
 
-Permission is a `members/{uid}` document that only the script can write.
+The approved addresses are one list in `firestore.rules`. Everyone on it shares the same diary. To change it, edit that line, run `npm run test:rules`, then deploy the rules. Password sign-in is off.
 
-**Recommended sign-in:** each person uses his own Google account, and both see the same diary. No password is shared, either phone can be removed alone, and each change shows who made it.
+## This project, set up 25 December 2026
 
-**Fallback:** one email and password account. Create it by hand in the Firebase console, use a long password, and never put it in the code, this repository or a chat. The app has no sign-up screen. If the password option is enabled, turn off new sign-ups in Authentication settings if your plan shows that option. Either way, an account without a `members` document can read nothing.
+Firebase project `cheque-diary-c25eb1`, database in Mumbai (`asia-south1`, permanent). Access rules are online and Google sign-in is on. Password sign-in is off. Always open the app at **https://cheque-diary-c25eb1.firebaseapp.com**: it is the same address the sign-in uses, which Safari needs, so step 5 below is not required.
+
+The steps below are for setting up from nothing.
 
 ## Setup
 
@@ -39,12 +41,7 @@ npx firebase deploy --only firestore:rules
 ```
 
 7. Build and deploy the site: `npm run build && npx firebase deploy --only hosting`
-8. Each person signs in once and sees "not on the family list". Then approve him:
-
-```bash
-export GOOGLE_APPLICATION_CREDENTIALS=/path/outside/the/repo/key.json
-npx tsx scripts/add-member.ts his.address@gmail.com "Name"
-```
+8. Sign in with an approved Google account.
 
 ## Safari sign-in
 
@@ -69,7 +66,7 @@ It writes a JSON file for restoring and a CSV that opens in Excel. Store them so
 
 ## Losing a phone
 
-Delete that person's `members` document and disable his account in Authentication. The rules stop new reads at once. Data already cached stays on the phone, so a phone passcode matters.
+From another device, use Google Account > Security > Your devices to sign the lost phone out, then disable and re-enable the user in Firebase Authentication. Data already cached stays on the phone, so a phone passcode matters.
 
 ## Before real data goes in
 

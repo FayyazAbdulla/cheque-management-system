@@ -14,3 +14,4 @@ next-env.d.ts
 *-debug.log
 .DS_Store
 !.env.example
+.firebase/

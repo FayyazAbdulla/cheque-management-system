@@ -13,7 +13,7 @@ Open http://localhost:3000. It starts in practice mode with made-up cheques.
 
 ## Make it real
 
-Follow `docs/05-security-and-setup.md`. In short: create a free Firebase project, copy `.env.example` to `.env.local` and fill it in, put the access rules online, then approve each person with `scripts/add-member.ts`. Do not enter real cheques before the rules are online.
+Follow `docs/05-security-and-setup.md`. In short: create a free Firebase project, copy `.env.example` to `.env.local` and fill it in, put the approved addresses in `firestore.rules`, and put the rules online.ts`. Do not enter real cheques before the rules are online.
 
 ## Where things are
 

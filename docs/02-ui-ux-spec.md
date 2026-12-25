@@ -2,6 +2,8 @@
 
 `design/prototype.html` is the working reference and `design/screens/` holds the pictures. Match them. If this text and the prototype differ, this text wins.
 
+> **Changed 25 December 2026:** only the colours changed, from blue to charcoal, warm white and violet. Shapes and layout stay exactly as in the `design/` pictures. Do not restyle them. A Profile page was added: account, budget, dealers and sign out.
+
 ## The idea
 
 Each cheque is drawn as a small torn-off cheque: a coloured stub on the left with the date, a dotted tear line, then the dealer and amount. The stub colour tells its state from across the room. When a cheque is paid, a PAID stamp lands on it.
@@ -20,13 +22,13 @@ Full tokens are in `starter/tokens.css`.
 
 | Meaning | Colour | Icon | Words |
 |---|---|---|---|
-| Brand, headers | Ink `#1B2A78` | | |
+| Brand, headers | Charcoal `#17181C` | | |
 | Main number, main action | Yellow `#FFC629` | plus | |
 | Waiting, over budget | Red `#C41E2E` | clock, warning | "Waiting 7 days" |
 | Today and next 6 days | Orange `#B54A00` | calendar | "In 3 days" |
-| Later | Blue `#2456C9` | calendar | "In 11 days" |
+| Later | Violet `#6B3FD4` | calendar | "In 11 days" |
 | Paid, within budget | Green `#0C7440` | tick | "Paid 3 Dec" |
-| Returned, cancelled, expired | Grey `#5B6079` | arrow, ban | "Returned by bank" |
+| Returned, cancelled, expired | Grey `#5F626B` | arrow, ban | "Returned by bank" |
 
 Budget colour: green below 80% used, orange from 80% to 100%, red above 100%.
 
@@ -58,7 +60,7 @@ Anek Latin, with Anek Sinhala and Anek Tamil from the same family if labels are 
 ## Screens
 
 ### Sign in (`01-sign-in`)
-Google button, password link below it, one line of explanation. A signed-in person who is not approved sees: "This account is not on the family list. Ask Diya to add it." plus "Use another account".
+Google button, password link below it, one line of explanation. Any other account sees: "This Google account cannot open the diary. Use an approved account." plus "Use another account".
 
 ### Home (`02-home`)
 From top to bottom:

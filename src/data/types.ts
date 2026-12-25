@@ -28,8 +28,10 @@ export interface Store {
   setBudget(month: string, cents: number): Promise<void>;
 }
 
+export interface Person { name: string; email: string; photo: string | null }
+
 export type Access =
   | { state: 'loading' }
   | { state: 'signed-out' }
   | { state: 'not-approved' }
-  | { state: 'open'; name: string };
+  | { state: 'open'; person: Person };

@@ -1,11 +1,11 @@
 'use client';
-import { Banknote, Bell, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Delete, Landmark, Pencil, Plus, Search, TriangleAlert, Wallet, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Banknote, Bell, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Delete, Landmark, LogOut, Pencil, Plus, RotateCcw, Search, TicketCheck, TriangleAlert, Wallet, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import {
   addDays, addMonths, bankNeed, checkNewCheque, daysBetween, formatLakhs, formatRs, isBankClosed, matchesSearch, monthOf, monthSummary,
   nextBankDay, stateOf, suggestChequeNo, usesBudget, weekday,
 } from '@/domain/cheques';
-import type { DiaryCheque } from '@/data/types';
+import type { DiaryCheque, Person } from '@/data/types';
 import { t } from '@/i18n/en';
 import { go, keepDraft, readDraft, useDiary, type Draft } from './diary';
 import { byDate, HOLIDAYS, holidaysKnown, look, monthName, shortDate, tiny } from './format';
@@ -25,9 +25,21 @@ function useLists() {
   };
 }
 
+function Face({ person, large }: { person: Person; large?: boolean }) {
+  const [broken, setBroken] = useState(false);
+  return (
+    <span className={`face ${large ? 'large' : ''}`} aria-hidden>
+      {person.photo && !broken
+        // eslint-disable-next-line @next/next/no-img-element -- Google's own small picture; there is no image server
+        ? <img src={person.photo} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+        : (person.name[0] ?? '?').toUpperCase()}
+    </span>
+  );
+}
+
 // ---------- Home ----------
 export function Home() {
-  const { cheques, budgets, hasBudget, today, month, store, dealerName, openSheet } = useDiary();
+  const { cheques, budgets, hasBudget, today, month, store, dealerName, openSheet, person } = useDiary();
   const { waiting, coming, expired } = useLists();
   const s = monthSummary(cheques, budgets, month, 0);
   const need = bankNeed(cheques, today);
@@ -50,6 +62,7 @@ export function Home() {
           <button className="mon" onClick={() => go('months')}>{monthName(month)} {month.slice(0, 4)}<ChevronRight aria-hidden /></button><span className="sp" />
           <button className="ib" aria-label={t.changeBudget} onClick={() => openSheet({ kind: 'budget', month })}><Wallet aria-hidden /></button>
           <button className="ib" aria-label={`${t.alerts} ${alerts}`} onClick={() => go('alerts')}><Bell aria-hidden />{alerts > 0 && <span className="dot">{alerts}</span>}</button>
+          <button aria-label={t.profile} onClick={() => go('profile')}><Face person={person} /></button>
         </div>
         {hasBudget ? <>
           <p className="say">{s.over ? t.overBy : t.canGive}</p>
@@ -126,7 +139,12 @@ function ChequeForm({ old }: { old?: DiaryCheque }) {
   const quick = [0, 7, 15, 30, 45].map((n) => ({ n, d: addDays(today, n) }));
 
   const pickDealer = (id: string, days: number) => { setDealerId(id); if (!ownDate) setDate(addDays(today, days)); };
-  const pickDate = (d: string) => { setDate(d); setOwnDate(true); };
+  const dates = useRef<HTMLDivElement>(null);
+  const pickDate = (d: string) => {
+    setDate(d); setOwnDate(true);
+    // A date of his own is shown first in the row, so bring the row back to its start.
+    if (!quick.some((x) => x.d === d)) dates.current?.scrollTo({ left: 0 });
+  };
   const press = (k: string) => {
     const now = amount ? String(Math.floor(amount / 100)) : '';
     const n = k === 'del' ? now.slice(0, -1) : now + k;
@@ -177,7 +195,7 @@ function ChequeForm({ old }: { old?: DiaryCheque }) {
         {dealer && dealer.lastAmountCents > 0 && dealer.lastAmountCents !== amount &&
           <button className="usual" onClick={() => setAmount(dealer.lastAmountCents)}>{t.lastTime}<br />{formatRs(dealer.lastAmountCents)}</button>}
       </div>
-      <div className="chips" role="group" aria-label={t.chequeDate}>
+      <div className="chips" ref={dates} role="group" aria-label={t.chequeDate}>
         {!quick.some((x) => x.d === date) && <span className="chip on"><span>{shortDate(date)}<small>{t.days[weekday(date)]}</small></span></span>}
         {quick.map(({ n, d }) => <button key={n} className={`chip ${d === date ? 'on' : ''}`} aria-pressed={d === date} onClick={() => pickDate(d)}><span>{shortDate(d)}<small>{n ? t.nDays(n) : t.today}</small></span></button>)}
         <DateChip value={date} label={t.pickDate} onPick={pickDate}><CalendarDays aria-hidden />{t.pick}</DateChip>
@@ -266,7 +284,7 @@ export function Calendar({ day }: { day: string | null }) {
 
 // ---------- Months ----------
 export function Months() {
-  const { cheques, budgets, month, from, dealers, name, store, leave, loadOlder, showToast } = useDiary();
+  const { cheques, budgets, month, from, dealers, loadOlder } = useDiary();
   const used = cheques.filter((c) => usesBudget(c) && monthOf(c.chequeDate) >= from).map((c) => monthOf(c.chequeDate)).sort();
   const list: ReturnType<typeof monthSummary>[] = [];
   if (used.length) {
@@ -294,10 +312,6 @@ export function Months() {
         {loadOlder && <button className="go2" onClick={loadOlder}>{t.older}</button>}
         {most.length > 0 && <h2 className="after">{t.payMost}</h2>}
         {most.map(({ d, n }) => <button key={d.id} className="mrow" onClick={() => go('dealer', { id: d.id })}><span className="row"><b>{d.name}</b><em className="plain">{formatLakhs(n)}</em></span></button>)}
-        <div className="account">
-          {!store.practice && <p>{t.signedInAs(name)}</p>}
-          <button className="go2" onClick={() => void leave().then((ok) => { if (!ok) showToast({ title: t.unsent, bad: true }); })}>{store.practice ? t.practiceReset : t.signOut}</button>
-        </div>
       </div>
     </div>
   );
@@ -342,6 +356,41 @@ export function Alerts() {
           <span className="row"><b>{t.next7}</b><em>{formatRs(n.upcoming)}</em></span>
           <span className="row totalrow"><b>{t.total}</b><em>{formatRs(n.total)}</em></span>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Profile ----------
+export function Profile() {
+  const { person, store, leave, showToast, cheques, budgets, hasBudget, month, dealers, openSheet } = useDiary();
+  const [leaving, setLeaving] = useState(false);
+  const count = cheques.filter((c) => usesBudget(c) && monthOf(c.chequeDate) === month).length;
+  const list = [...dealers].sort((a, b) => Number(a.hidden) - Number(b.hidden) || a.name.localeCompare(b.name));
+  const out = () => {
+    setLeaving(true);
+    void leave().then((ok) => {
+      setLeaving(false);
+      if (!ok) showToast({ title: t.unsent, bad: true });
+      else if (store.practice) go('home');
+    });
+  };
+  return (
+    <div className="scr">
+      <header className="ph">
+        <div className="row"><button className="ib" aria-label={t.back} onClick={() => go('home')}><ChevronLeft aria-hidden /></button><h1>{t.profile}</h1></div>
+        <div className="who"><Face person={person} large /><div><b>{person.name}</b><span>{person.email}</span></div></div>
+      </header>
+      <div className="sec">
+        <div className="panel">
+          <button className="line" onClick={() => openSheet({ kind: 'budget', month })}><Wallet aria-hidden />{t.thisMonth(monthName(month))}<em>{hasBudget ? formatLakhs(budgets[month] ?? 0) : t.notSet}</em><ChevronRight aria-hidden /></button>
+          <button className="line" onClick={() => go('cheques')}><TicketCheck aria-hidden />{t.chequesGiven}<em>{count}</em><ChevronRight aria-hidden /></button>
+        </div>
+        <h2 className="after">{t.dealersTitle}<button className="inline end-btn" onClick={() => openSheet({ kind: 'dealer' })}><Plus aria-hidden />{t.newShort}</button></h2>
+        {list.length ? <div className="panel">{list.map((d) => (
+          <button key={d.id} className="line" onClick={() => go('dealer', { id: d.id })}>{d.name}<em>{d.hidden ? t.hiddenTag : t.nDays(d.creditDays)}</em><ChevronRight aria-hidden /></button>
+        ))}</div> : <div className="empty">{t.noDealers}</div>}
+        <div className="panel leave"><button className="line red" disabled={leaving} onClick={out}>{store.practice ? <RotateCcw aria-hidden /> : <LogOut aria-hidden />}{store.practice ? t.practiceReset : t.signOut}</button></div>
       </div>
     </div>
   );

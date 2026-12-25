@@ -4,7 +4,9 @@ import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 
-let env, dad, stranger, nobody;
+const rules = readFileSync('firestore.rules', 'utf8');
+const [OWNER, SECOND] = [...rules.match(/token\.email in \[([^\]]+)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+let env, dad, stranger, unverified, nobody;
 const cheque = (over = {}) => ({
   chequeNo: '004510', dealerId: 'd1', dealerName: 'Test dealer', amountCents: 24_000_000, chequeDate: '2026-12-26',
   status: 'given', paidOn: null, createdAt: serverTimestamp(), createdBy: 'dad', updatedAt: serverTimestamp(), updatedBy: 'dad', ...over,
@@ -12,31 +14,36 @@ const cheque = (over = {}) => ({
 const ref = (db, id = '004510') => doc(db, 'cheques', id);
 
 before(async () => {
-  env = await initializeTestEnvironment({ projectId: 'demo-cheque-diary', firestore: { rules: readFileSync('firestore.rules', 'utf8') } });
-  dad = env.authenticatedContext('dad').firestore();
+  env = await initializeTestEnvironment({ projectId: 'demo-cheque-diary', firestore: { rules } });
+  dad = env.authenticatedContext('dad', { email: OWNER, email_verified: true }).firestore();
+  unverified = env.authenticatedContext('fake', { email: OWNER, email_verified: false }).firestore();
   stranger = env.authenticatedContext('stranger', { email: 'someone@gmail.com', email_verified: true }).firestore();
   nobody = env.unauthenticatedContext().firestore();
 });
-beforeEach(async () => {
-  await env.clearFirestore();
-  await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'members', 'dad'), { name: 'Dad' }));
-});
+beforeEach(() => env.clearFirestore());
 after(() => env.cleanup());
 
 test('someone with only the link reads nothing', async () => { await assertFails(getDocs(collection(nobody, 'cheques'))); });
 test('a stranger signed in with Google reads and writes nothing', async () => {
-  for (const c of ['cheques', 'dealers', 'budgets', 'members']) await assertFails(getDocs(collection(stranger, c)));
+  for (const c of ['cheques', 'dealers', 'budgets', 'settings']) await assertFails(getDocs(collection(stranger, c)));
   await assertFails(setDoc(ref(stranger), cheque({ createdBy: 'stranger', updatedBy: 'stranger' })));
 });
-test('nobody can make themselves a member from the app', async () => {
-  await assertFails(setDoc(doc(stranger, 'members', 'stranger'), { name: 'x' }));
-  await assertFails(setDoc(doc(dad, 'members', 'friend'), { name: 'x' }));
+test('the owner\'s address without Google\'s proof is refused', async () => {
+  await assertFails(getDocs(collection(unverified, 'cheques')));
+  await assertFails(setDoc(ref(unverified), cheque({ createdBy: 'fake', updatedBy: 'fake' })));
 });
-test('a member saves, ticks paid and undoes', async () => {
+test('the owner saves, ticks paid and undoes', async () => {
   await assertSucceeds(setDoc(ref(dad), cheque()));
   await assertSucceeds(updateDoc(ref(dad), { status: 'paid', paidOn: '2026-12-30', updatedAt: serverTimestamp(), updatedBy: 'dad' }));
   await assertSucceeds(updateDoc(ref(dad), { status: 'given', paidOn: null, updatedAt: serverTimestamp(), updatedBy: 'dad' }));
   await assertSucceeds(getDoc(ref(dad)));
+});
+test('the second account works in the same diary', async () => {
+  const second = env.authenticatedContext('second', { email: SECOND, email_verified: true }).firestore();
+  await assertSucceeds(setDoc(ref(dad), cheque()));
+  await assertSucceeds(getDocs(collection(second, 'cheques')));
+  await assertSucceeds(updateDoc(ref(second), { status: 'paid', paidOn: '2026-12-30', updatedAt: serverTimestamp(), updatedBy: 'second' }));
+  await assertFails(updateDoc(ref(second), { status: 'given', paidOn: null, updatedAt: serverTimestamp(), updatedBy: 'dad' }));
 });
 test('the same cheque number cannot be created twice', async () => {
   await assertSucceeds(setDoc(ref(dad), cheque()));
