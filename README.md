@@ -9,7 +9,9 @@ npm install
 NEXT_PUBLIC_FIREBASE_PROJECT_ID= npm run dev
 ```
 
-Open http://localhost:3000. The empty setting keeps it in practice mode with made-up cheques, even when `.env.local` is filled in. Google sign-in works only on the live address, not on localhost.
+Open http://localhost:3000. The empty setting keeps it in practice mode with made-up cheques, even when `.env.local` is filled in.
+
+Plain `npm run dev` uses `.env.local` and opens the **real** diary: sign-in works on localhost, and anything changed there changes the real cheques.
 
 ## Deployment
 

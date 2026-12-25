@@ -9,6 +9,8 @@
   --off: #5F6368; --off-bg: #E8EAED;
   /* bar segments */
   --bar-paid: #34A853; --bar-to-pay: #FBBC04; --bar-over: #EA4335;
+  /* chart pair, checked for colour blindness */
+  --chart-credit: #1A73E8; --chart-paid: #34A853;
   --radius-slip: 12px; --radius-button: 14px; --radius-sheet: 26px;
   --touch: 44px;
 }

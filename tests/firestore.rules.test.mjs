@@ -65,6 +65,19 @@ test('cheques are never deleted', async () => {
   await assertSucceeds(setDoc(ref(dad), cheque()));
   await assertFails(deleteDoc(ref(dad)));
 });
+test('canteen totals: both accounts share them, strangers and bad data are refused', async () => {
+  const totals = (over = {}) => ({ owed: 5000, notPaid: 3, people: [{ id: '1', name: 'X', dept: 'A', owed: 9, paid: true }], entries: [], depts: [{ name: 'A', people: 1, owed: 5000 }], days: [], months: [], years: [], updatedAt: serverTimestamp(), updatedBy: 'dad', ...over });
+  const second = env.authenticatedContext('second', { email: SECOND, email_verified: true }).firestore();
+  const at = (db) => doc(db, 'canteen', 'analytics');
+  await assertSucceeds(setDoc(at(dad), totals()));
+  await assertSucceeds(getDoc(at(second)));
+  await assertSucceeds(setDoc(at(second), totals({ updatedBy: 'second' })));
+  await assertFails(getDoc(at(stranger)));
+  await assertFails(getDoc(at(nobody)));
+  await assertFails(setDoc(at(stranger), totals({ updatedBy: 'stranger' })));
+  for (const bad of [{ owed: '1' }, { notPaid: null }, { days: Array(32).fill(1) }, { depts: 'x' }, { people: Array(1001).fill(1) }, { phones: [] }, { names: ['x'] }, { updatedBy: 'second' }]) await assertFails(setDoc(at(dad), totals(bad)));
+  await assertFails(setDoc(doc(dad, 'canteen', 'other'), totals()));
+});
 test('budgets, dealers and settings', async () => {
   await assertSucceeds(setDoc(doc(dad, 'budgets', '2026-12'), { budgetCents: 200_000_000, updatedAt: serverTimestamp(), updatedBy: 'dad' }));
   await assertFails(setDoc(doc(dad, 'budgets', 'december'), { budgetCents: 1 }));

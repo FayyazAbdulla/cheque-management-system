@@ -1,3 +1,4 @@
+import type { CanteenData } from '@/domain/canteen';
 import type { Budgets, Cheque, Status } from '@/domain/cheques';
 
 export interface DiaryCheque extends Cheque {
@@ -6,7 +7,9 @@ export interface DiaryCheque extends Cheque {
   createdAt: number;
 }
 export interface Dealer { id: string; name: string; creditDays: number; lastAmountCents: number; hidden: boolean }
-export interface DiaryData { cheques: DiaryCheque[]; dealers: Dealer[]; budgets: Budgets }
+/** `savedAt` is in milliseconds. */
+export interface Canteen extends CanteenData { savedAt: number }
+export interface DiaryData { cheques: DiaryCheque[]; dealers: Dealer[]; budgets: Budgets; canteen: Canteen | null }
 
 export interface ChequeInput {
   chequeNo: string; dealerId: string; dealerName: string; amountCents: number; chequeDate: string;
@@ -26,6 +29,7 @@ export interface Store {
   newDealerId(): string;
   saveDealer(dealer: Dealer): Promise<void>;
   setBudget(month: string, cents: number): Promise<void>;
+  saveCanteen(data: CanteenData): Promise<void>;
 }
 
 export interface Person { name: string; email: string; photo: string | null }

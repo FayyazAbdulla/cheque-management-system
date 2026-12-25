@@ -5,6 +5,7 @@ import { loadBackend, type Backend } from '@/data/backend';
 import type { Access } from '@/data/types';
 import { t } from '@/i18n/en';
 import { DiaryProvider, useRoute } from './diary';
+import { CanteenPage } from './canteen';
 import { BottomBar, ToastBar } from './parts';
 import { AddCheque, Alerts, Calendar, Cheques, DealerPage, Home, Months, Profile } from './screens';
 import { Sheets } from './sheets';
@@ -71,7 +72,7 @@ function Screens() {
       {!online && <div className="offline" role="status">{t.noSignal}</div>}
       <main className="stagein">
         {screen === 'add' ? <AddCheque editId={id} /> : screen === 'cheques' ? <Cheques /> : screen === 'calendar' ? <Calendar day={day} />
-          : screen === 'months' ? <Months /> : screen === 'dealer' ? <DealerPage key={id} id={id} /> : screen === 'alerts' ? <Alerts /> : screen === 'profile' ? <Profile /> : <Home />}
+          : screen === 'months' ? <Months /> : screen === 'dealer' ? <DealerPage key={id} id={id} /> : screen === 'alerts' ? <Alerts /> : screen === 'profile' ? <Profile /> : screen === 'canteen' ? <CanteenPage /> : <Home />}
         <ToastBar />
       </main>
       {screen !== 'add' && <BottomBar screen={screen} />}

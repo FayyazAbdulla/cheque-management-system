@@ -88,6 +88,10 @@ With no Firebase project in `.env.local` the app runs in **practice mode** (`src
 
 **`settings/app`**: reserved for later. The app does not use it yet
 
+**`canteen/analytics`**: `owed`, `notPaid`, `people` (number, name, department, balance, and the canteen's own Paid mark for this month), `entries` (every credit and payment of the last day), `depts` (name, people, owed), `days` (last 14), `months` (last year and this year), `years`, `updatedAt`, `updatedBy`. Whole rupees.
+
+The canteen system has no open API, but its report screens fetch small pages while someone is signed in: `filter_table3.php` (month), `filter_table4.php` (year) and `filter_table6.php` (date range). The bookmark (`src/domain/canteen-bookmark.ts`) runs inside the canteen system, reads those and the department pages with GET only, and passes totals to the diary after the `#` in the address. Nothing is saved until a tap. Customers' names and balances are passed on, never phone numbers or passwords. The warning points are worked out in `src/domain/canteen.ts` and only state facts in the figures, and these figures never touch the cheque budget. `src/domain/canteen.ts` checks every field on the way in and again when read. If the canteen's pages or labels change, the bookmark must change too, and be dragged to the bookmarks bar again.
+
 Who may open the diary is one list of addresses in `firestore.rules`. It is not stored in the database.
 
 If he later uses a second bank account whose numbers can overlap, the id must become `account-number`. Do not build that now.

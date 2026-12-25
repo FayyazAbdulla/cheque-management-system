@@ -30,7 +30,7 @@ export function sampleDiary(): DiaryData {
     amountCents: amount * 100, status, paidOn: paidOn ?? null, createdAt: i,
   }));
   return {
-    cheques, dealers: dealers.map((d) => ({ ...d })),
+    canteen: null, cheques, dealers: dealers.map((d) => ({ ...d })),
     budgets: {
       '2026-08': 150_000_000, '2026-09': 150_000_000, '2026-10': 180_000_000,
       '2026-11': 180_000_000, '2026-12': 200_000_000, '2027-01': 200_000_000,

@@ -64,6 +64,22 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Totals, customers' balances and the last day's entries, copied from the canteen system. No phone numbers. The app checks every row again when it reads them.
+    match /canteen/analytics {
+      allow read: if isAllowed();
+      allow create, update: if isAllowed()
+        && request.resource.data.keys().hasOnly(['owed', 'notPaid', 'people', 'entries', 'depts', 'days', 'months', 'years', 'updatedAt', 'updatedBy'])
+        && request.resource.data.owed is int && request.resource.data.notPaid is int
+        && request.resource.data.people is list && request.resource.data.people.size() <= 1000
+        && request.resource.data.entries is list && request.resource.data.entries.size() <= 1000
+        && request.resource.data.depts is list && request.resource.data.depts.size() <= 40
+        && request.resource.data.days is list && request.resource.data.days.size() <= 31
+        && request.resource.data.months is list && request.resource.data.months.size() <= 24
+        && request.resource.data.years is list && request.resource.data.years.size() <= 15
+        && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if false;
+    }
+
     match /settings/app {
       allow read: if isAllowed();
       allow create, update: if isAllowed()

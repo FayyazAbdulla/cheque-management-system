@@ -10,7 +10,7 @@ function read(): DiaryData {
   if (data) return data;
   try {
     const saved = localStorage.getItem(KEY);
-    if (saved) return (data = JSON.parse(saved) as DiaryData);
+    if (saved) return (data = { canteen: null, ...(JSON.parse(saved) as Partial<DiaryData>) } as DiaryData);
   } catch { /* private browsing: keep it in memory */ }
   return (data = sampleDiary());
 }
@@ -56,4 +56,5 @@ export const practiceStore: Store = {
     const d = read();
     write({ ...d, budgets: { ...d.budgets, [month]: cents } });
   },
+  async saveCanteen(data) { write({ ...read(), canteen: { ...data, savedAt: Date.now() } }); },
 };

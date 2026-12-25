@@ -8,8 +8,9 @@ import {
   persistentLocalCache, persistentMultipleTabManager, query, serverTimestamp, setDoc, terminate, updateDoc,
   waitForPendingWrites, where, writeBatch, type DocumentData, type QuerySnapshot, type Timestamp,
 } from 'firebase/firestore';
+import { checkCanteen } from '@/domain/canteen';
 import type { Budgets, Status } from '@/domain/cheques';
-import type { Access, Dealer, DiaryCheque, Store } from './types';
+import type { Access, Canteen, Dealer, DiaryCheque, Store } from './types';
 
 const app = initializeApp({
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -104,9 +105,11 @@ export const firebaseStore: Store = {
     let recent: Map<string, DiaryCheque> | null = null;
     let dealers: Dealer[] | null = null;
     let budgets: Budgets | null = null;
+    // Extra information only: the diary opens without waiting for it, and works if it cannot be read.
+    let canteen: Canteen | null = null;
     const send = () => {
       if (open && recent && dealers && budgets) {
-        onData({ cheques: [...new Map([...open, ...recent]).values()], dealers, budgets });
+        onData({ cheques: [...new Map([...open, ...recent]).values()], dealers, budgets, canteen });
       }
     };
     const map = (s: QuerySnapshot) =>
@@ -122,6 +125,12 @@ export const firebaseStore: Store = {
         });
         send();
       }, onError),
+      onSnapshot(doc(db, 'canteen', 'analytics'), (s) => {
+        const x = s.data({ serverTimestamps: 'estimate' });
+        const good = checkCanteen(x);
+        canteen = x && good ? { ...good, savedAt: (x.updatedAt as Timestamp).toMillis() } : null;
+        send();
+      }, () => {}),
       onSnapshot(collection(db, 'budgets'), (s) => {
         budgets = Object.fromEntries(s.docs.map((d) => [d.id, d.data().budgetCents as number]));
         send();
@@ -146,4 +155,5 @@ export const firebaseStore: Store = {
   newDealerId: () => doc(collection(db, 'dealers')).id,
   async saveDealer(d) { await setDoc(doc(db, 'dealers', d.id), dealerDoc(d)); },
   async setBudget(month, cents) { await setDoc(doc(db, 'budgets', month), { budgetCents: cents, ...stamp() }); },
+  async saveCanteen(data) { await setDoc(doc(db, 'canteen', 'analytics'), { ...data, ...stamp() }); },
 };

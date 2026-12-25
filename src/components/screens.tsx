@@ -9,6 +9,7 @@ import type { DiaryCheque, Person } from '@/data/types';
 import { t } from '@/i18n/en';
 import { go, keepDraft, readDraft, useDiary, type Draft } from './diary';
 import { byDate, HOLIDAYS, holidaysKnown, look, monthName, shortDate, tiny } from './format';
+import { CanteenSummary } from './canteen';
 import { DateChip, Gauge, Slips } from './parts';
 
 const sum = (l: DiaryCheque[]) => l.reduce((n, c) => n + c.amountCents, 0);
@@ -39,7 +40,7 @@ function Face({ person, large }: { person: Person; large?: boolean }) {
 
 // ---------- Home ----------
 export function Home() {
-  const { cheques, budgets, hasBudget, today, month, store, dealerName, openSheet, person } = useDiary();
+  const { cheques, budgets, hasBudget, today, month, store, dealerName, openSheet, person, canteen } = useDiary();
   const { waiting, coming, expired } = useLists();
   const s = monthSummary(cheques, budgets, month, 0);
   const need = bankNeed(cheques, today);
@@ -101,6 +102,12 @@ export function Home() {
         <h2>{t.comingUp}</h2>
         {cheques.length ? <Slips list={coming.slice(0, 5)} empty={t.nothingComing} />
           : <button className="go" onClick={() => go('add')}><Plus aria-hidden />{t.firstCheque}</button>}
+      </section>
+      <section className="sec">
+        <h2>{t.canteen}</h2>
+        <button className="mrow coming" onClick={() => go('canteen')}>
+          {canteen ? <CanteenSummary c={canteen} at={canteen.savedAt} /> : <span className="row"><b>{t.canteenSetup}</b><ChevronRight className="end" aria-hidden /></span>}
+        </button>
       </section>
     </div>
   );

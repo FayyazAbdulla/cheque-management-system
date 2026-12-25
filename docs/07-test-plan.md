@@ -4,9 +4,9 @@
 
 | What | State |
 |---|---|
-| Money and date rules, `npm test` | 16 of 16 pass |
-| Access rules, `npm run test:rules` | 10 of 10 pass on the emulator |
-| Tapped flows, `npm run test:e2e` | 18 of 18 pass in Chrome at iPhone sizes |
+| Money and date rules, `npm test` | 22 of 22 pass |
+| Access rules, `npm run test:rules` | 11 of 11 pass on the emulator |
+| Tapped flows, `npm run test:e2e` | 21 of 21 pass in Chrome at iPhone sizes |
 | Two phones, no signal, refused save, stranger, `npm run test:e2e:synced` | Pass on the emulators, with password sign-in |
 | Google sign-in, a live Firebase project, `scripts/` | **Not tested** |
 | Safari and a real iPhone | **Not tested** |

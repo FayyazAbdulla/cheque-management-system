@@ -3,10 +3,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useSearchParams } from 'next/navigation';
 import { addMonths, fillBudgets, formatRs, monthOf, todayInColombo, type Budgets, type Status } from '@/domain/cheques';
 import { SAMPLE_TODAY } from '@/data/sample';
-import type { Dealer, DiaryCheque, DiaryData, Person, Store } from '@/data/types';
+import type { Dealer, DiaryCheque, DiaryData, Canteen, Person, Store } from '@/data/types';
 import { t } from '@/i18n/en';
 
-export type Screen = 'home' | 'add' | 'cheques' | 'calendar' | 'months' | 'dealer' | 'alerts' | 'profile';
+export type Screen = 'home' | 'add' | 'cheques' | 'calendar' | 'months' | 'dealer' | 'alerts' | 'profile' | 'canteen';
 export type SheetState =
   | { kind: 'paid'; id: string } | { kind: 'cheque'; id: string }
   | { kind: 'budget'; month: string } | { kind: 'dealer'; dealer?: Dealer; onSaved?: (d: Dealer) => void };
@@ -17,7 +17,7 @@ interface Diary {
   store: Store; today: string; month: string;
   cheques: DiaryCheque[]; dealers: Dealer[];
   /** Gaps filled. Empty until the first budget is set. */
-  budgets: Budgets; hasBudget: boolean;
+  budgets: Budgets; hasBudget: boolean; canteen: Canteen | null;
   dealerName(c: DiaryCheque): string;
   /** Null when there is nothing older to look for. */
   loadOlder: (() => void) | null; ensureMonth(month: string): void; from: string;
@@ -92,7 +92,7 @@ export function DiaryProvider({ store, person, leave, waiting, failed, children 
     // Keep offering older months while the oldest stretch we loaded still has something in it.
     const more = !store.practice && data.cheques.some((c) => c.status !== 'given' && monthOf(c.chequeDate) < addMonths(from, 6));
     return {
-      store, today, month, from, person, leave, cheques: data.cheques, dealers: data.dealers, dealerName,
+      store, today, month, from, person, leave, cheques: data.cheques, dealers: data.dealers, canteen: data.canteen, dealerName,
       budgets: fillBudgets(data.budgets, from, lastMonth), hasBudget: Object.keys(data.budgets).length > 0,
       loadOlder: more ? () => setFrom(addMonths(from, -6)) : null,
       ensureMonth: (m) => { if (m < from) setFrom(m); },

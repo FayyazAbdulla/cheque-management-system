@@ -3,6 +3,13 @@ import type { DiaryCheque } from '@/data/types';
 import holidays from '@/data/bank-holidays.json';
 import { t } from '@/i18n/en';
 
+/** "25 Dec, 9:40 PM" in Sri Lanka time. */
+export function savedText(ms: number): string {
+  const d = new Date(ms + 5.5 * 3_600_000);
+  const h = d.getUTCHours();
+  return `${shortDate(d.toISOString().slice(0, 10))}, ${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
 export const HOLIDAYS: Record<string, string> = holidays;
 export const holidaysKnown = (year: string) => Object.keys(HOLIDAYS).some((d) => d.startsWith(year));
 
