@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cheque diary prototype</title>
+<meta name="claude:search" content="A tappable iPhone prototype of a family cheque diary. It shows how much of the month's cheque budget is left, which cheques are waiting to be cashed, a fast entry pad and a two-tap paid tick. Royal ink blue and yellow, with small tear-off cheques. Sample data only.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1B2A78;--ink-deep:#121D57;--text:#14193A;--mute:#565C7E;--paper:#FFFFFF;--ground:#F1F2FA;--line:#D9DCEE;--yellow:#FFC629;
+--late:#C41E2E;--late-bg:#FDE9EA;--soon:#B54A00;--soon-bg:#FFEBD9;--coming:#2456C9;--coming-bg:#E6EDFD;--paid:#0C7440;--paid-bg:#DFF4E8;--off:#5B6079;--off-bg:#E9EAF1}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:#DDE1F3;color:var(--text);font:500 16px/1.35 "Anek Latin","Anek Sinhala",system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.stage{display:flex;justify-content:center;gap:56px;align-items:center;min-height:100%;padding:28px}
+.phone{position:relative;width:390px;height:844px;background:var(--ground);overflow:hidden;border-radius:44px;box-shadow:0 0 0 10px #0B1033}
+.scr{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding-bottom:104px;scrollbar-width:none}
+.scr::-webkit-scrollbar{display:none}
+.side{width:330px}.side h1{font-size:34px;line-height:1.05;margin:0 0 10px;font-weight:800;color:var(--ink)}.side p{margin:0 0 16px}
+.side nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}.side nav a{padding:10px 14px;min-height:44px;background:#fff;border-radius:10px;color:var(--ink);text-decoration:none;font-weight:600}
+.timer{background:var(--ink);color:#fff;border-radius:14px;padding:14px 18px}.timer b{display:block;font-size:26px;color:var(--yellow)}
+@media(max-width:860px){.side{display:none}}
+@media(max-width:560px){.stage{padding:0;height:100dvh}.phone{width:100%;height:100dvh;border-radius:0;box-shadow:none}}
+/* header */
+.top{background:var(--ink);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 18px 18px}
+.row{display:flex;align-items:center;gap:10px}.sp{flex:1}
+.mon{display:flex;align-items:center;gap:4px;font-weight:700;font-size:20px;min-height:44px}
+.ib{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;position:relative}
+.top .ib{background:rgba(255,255,255,.13)}
+.dot{position:absolute;top:-5px;right:-5px;min-width:22px;height:22px;border-radius:11px;background:#FF5A5F;color:#2A0005;font-size:14px;font-weight:800;line-height:23px;padding:0 5px}
+.say{font-size:17px;margin:8px 0 0}.big{font-size:44px;line-height:1.05;font-weight:800;color:var(--yellow);margin:0 0 12px;letter-spacing:-.5px}.big.bad{color:#FFB3B6}
+.gauge{display:flex;height:22px;border-radius:6px;overflow:hidden;background:rgba(255,255,255,.2)}
+.gauge i{display:block;height:100%}.g1{background:#4FD08B}.g2{background:#FFA24D}.g3{background:#FF5A5F}
+.keys{display:flex;justify-content:space-between;gap:8px;margin-top:10px;font-size:15px;line-height:1.2}.keys span{display:block}.keys b{display:block;font-size:17px}
+.keys i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+/* ticker */
+.tick{display:flex;align-items:center;width:100%;height:44px;background:var(--late);color:#fff;overflow:hidden;font-weight:600}
+.tick.calm{background:var(--paid)}
+.run{display:flex;flex:none;width:max-content;white-space:nowrap;animation:run 22s linear infinite}
+.run span{flex:none;display:inline-flex;align-items:center;gap:8px;padding-right:36px}
+@keyframes run{to{transform:translateX(-50%)}}
+.sec{padding:18px 16px 0}.sec h2{font-size:20px;line-height:1.2;margin:0 0 10px;font-weight:700;display:flex;align-items:center;gap:8px}.sec h2 em{font-style:normal;margin-left:auto;font-size:17px}
+/* mini cheque */
+.chq{display:flex;align-items:stretch;background:var(--paper);color:var(--text);border-radius:12px;margin-bottom:10px;min-height:76px;overflow:hidden;width:100%}
+.stub{width:62px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;background:var(--c);border-right:3px dotted #fff}
+.stub b{font-size:26px;line-height:1;font-weight:800}.stub span{font-size:15px;font-weight:600}
+.cb{flex:1;padding:10px 4px 10px 12px;text-align:left;display:flex;flex-direction:column;justify-content:center;min-height:76px}
+.cb b{font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cb strong{font-size:20px;line-height:1.15;font-weight:800}
+.why{display:flex;align-items:center;gap:5px;color:var(--c);font-size:15px;font-weight:600}.why svg{width:17px;height:17px}
+.tk{width:68px;flex:none;display:grid;place-items:center}
+.tk span{width:54px;height:54px;font-size:15px;font-weight:800;line-height:1;padding-top:2px;border-radius:50%;border:3px solid var(--c);color:var(--c);display:grid;place-items:center;background:#fff}
+.tk svg{width:26px;height:26px;stroke-width:3}
+.late{--c:var(--late);--b:var(--late-bg)}.soon{--c:var(--soon);--b:var(--soon-bg)}.coming{--c:var(--coming);--b:var(--coming-bg)}.paid{--c:var(--paid);--b:var(--paid-bg)}.off{--c:var(--off);--b:var(--off-bg)}
+.late .tk span{animation:ring 1.4s ease-out infinite}
+@keyframes ring{0%{box-shadow:0 0 0 0 rgba(196,30,46,.55)}80%,100%{box-shadow:0 0 0 13px rgba(196,30,46,0)}}
+.paid .tk span{background:var(--c);color:#fff}
+/* week */
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;background:#fff;border-radius:12px;padding:10px 8px}
+.day{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:14px;line-height:1.1;border-radius:8px;min-height:122px;justify-content:flex-end;padding:4px 0}
+.day b{font-size:18px}.day u{text-decoration:none;font-weight:700;color:var(--soon)}.day i{width:24px;border-radius:5px 5px 2px 2px;background:#F08A35;display:block}
+.day.shut{color:var(--off);background:repeating-linear-gradient(135deg,#ECEDF5 0 5px,#fff 5px 10px)}.day.now{box-shadow:inset 0 0 0 2px var(--ink)}
+.note{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--mute);margin:8px 2px 0}.note svg{width:18px;height:18px}
+/* tab bar */
+.bar{position:absolute;left:0;right:0;bottom:0;height:calc(84px + env(safe-area-inset-bottom)/2);background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr 84px 1fr 1fr;align-items:start;padding-top:8px;z-index:3}
+.bar button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:14px;font-weight:600;color:var(--mute);min-height:50px;justify-content:center}
+.bar .on{color:var(--ink)}.bar .on svg{stroke-width:2.8}
+.bar .plus{width:68px;height:68px;margin:-28px auto 0;border-radius:22px;background:var(--yellow);color:var(--ink-deep);box-shadow:0 0 0 6px var(--ground)}
+.plus svg{width:34px;height:34px;stroke-width:3}
+/* add */
+.add{padding:calc(12px + env(safe-area-inset-top)) 14px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:9px}
+.add h1,.ph h1{font-size:24px;margin:0;font-weight:800;line-height:1.1}
+.live{border-radius:12px;padding:10px 14px;background:var(--b);color:var(--c);font-weight:600}
+.live .l1{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700}.live .gauge{height:10px;background:#fff;margin-top:8px}
+.live.over{background:var(--late);color:#fff;animation:blink 1s steps(2,jump-none) 3}@keyframes blink{50%{background:#7E0D19}}
+.fix{display:flex;align-items:center;gap:8px;background:#fff;color:var(--text);border-radius:10px;min-height:48px;padding:4px 12px;margin-top:8px;font-weight:700;width:100%;text-align:left;line-height:1.2}
+.chips{flex:none;display:flex;gap:8px;overflow-x:auto;margin:0 -14px;padding:0 14px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:48px;padding:4px 14px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--line);font-weight:600;line-height:1.15;display:flex;align-items:center;gap:6px}
+.chip.on{background:var(--ink);color:#fff;box-shadow:none}.chip small{display:block;font-size:14px;font-weight:500}
+.dl{flex-wrap:wrap}.dl .chip{padding:4px 11px}
+.amt{display:flex;align-items:center;background:#fff;border-radius:14px;padding:8px 14px;box-shadow:inset 0 0 0 2px var(--ink);min-height:74px}
+.amt b{font-size:34px;font-weight:800;line-height:1;letter-spacing:-.5px}.amt small{font-size:15px;color:var(--mute);display:block}
+.usual{margin-left:auto;background:var(--coming-bg);color:var(--coming);border-radius:10px;min-height:48px;padding:4px 12px;font-weight:700;line-height:1.15;font-size:15px;text-align:left}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.pad button{height:52px;background:#fff;border-radius:12px;font-size:26px;font-weight:700;display:grid;place-items:center}.pad button:active{background:var(--yellow)}
+.go{min-height:58px;border-radius:14px;background:var(--yellow);color:var(--ink-deep);font-size:20px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:10px;width:100%}
+.go.g{background:var(--paid);color:#fff}.go:disabled{background:#D5D8E8;color:#565C7E}
+.go2{min-height:50px;width:100%;font-weight:700;color:var(--ink);font-size:17px}
+.meta{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--mute)}.meta b{color:var(--text)}.meta svg{width:18px;height:18px}
+/* sheet */
+.shade{position:absolute;inset:0;background:rgba(11,16,51,.62);z-index:5;display:flex;align-items:flex-end}
+.sheet{width:100%;background:#fff;border-radius:26px 26px 0 0;padding:22px 18px calc(24px + env(safe-area-inset-bottom));animation:up .16s ease-out;max-height:92%;overflow:auto}@keyframes up{from{transform:translateY(50px)}}
+.sheet h2{font-size:26px;margin:0 0 12px;font-weight:800;line-height:1.1}
+.slip{background:var(--b);border-radius:14px;padding:14px 16px;margin-bottom:12px;position:relative}.slip strong{display:block;font-size:32px;font-weight:800;line-height:1.1}.slip span{display:block}
+.seg{display:flex;gap:8px;margin-bottom:14px}.seg .chip{flex:1;justify-content:center;padding:4px 6px}
+.act{display:flex;align-items:center;gap:12px;min-height:54px;width:100%;text-align:left;font-weight:600;font-size:17px;border-top:1px solid var(--line)}
+.toast{position:absolute;left:12px;right:12px;bottom:100px;z-index:6;background:var(--ink-deep);color:#fff;border-radius:16px;padding:12px 12px 12px 16px;display:flex;align-items:center;gap:12px;animation:up .16s ease-out}
+.toast b{display:block;font-size:17px}.toast .undo{margin-left:auto;background:#fff;color:var(--ink);border-radius:10px;min-height:46px;padding:0 14px;font-weight:700;display:flex;align-items:center;gap:6px}
+.stamp{border:3px solid var(--paid);color:var(--paid);border-radius:8px;font-weight:800;font-size:19px;line-height:1;padding:7px 8px 4px;transform:rotate(-9deg);animation:slam .22s ease-in}@keyframes slam{from{transform:rotate(-9deg) scale(2.2)}}
+/* pages */
+.ph{background:var(--ink);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 16px 16px}.ph p{margin:4px 0 0;font-size:16px}
+.find{display:flex;align-items:center;gap:8px;background:#fff;border-radius:12px;padding:0 12px;margin-top:12px;color:var(--mute)}.find input{border:0;outline:0;background:none;height:48px;flex:1;color:var(--text);font-size:17px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.cal span{text-align:center;font-size:14px;color:var(--mute);font-weight:600}
+.cd{height:56px;border-radius:9px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:16px;line-height:1.1;font-weight:600}
+.cd u{text-decoration:none;font-size:13px;font-weight:700}.cd.has{background:var(--b);color:var(--c)}.cd.shut:not(.has){background:repeating-linear-gradient(135deg,#E4E6F2 0 5px,#F8F8FC 5px 10px);color:var(--off)}.cd.sel{box-shadow:0 0 0 3px var(--ink)}
+.mrow{display:block;width:100%;text-align:left;background:#fff;border-radius:12px;padding:12px 14px;margin-bottom:8px}.mrow .row{align-items:baseline}.mrow b{font-size:18px}.mrow em{font-style:normal;font-weight:700;color:var(--c);margin-left:auto}
+.mb{position:relative;height:16px;background:#E6E8F4;border-radius:5px;margin:6px 0 4px}.mb i{position:absolute;left:0;top:0;bottom:0;background:var(--c);border-radius:5px}.mb s{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--text)}
+.mrow small{font-size:15px;color:var(--mute)}
+.login{background:var(--ink);color:#fff;height:100%;padding:70px 26px 40px;display:flex;flex-direction:column}
+.login h1{font-size:46px;line-height:1;margin:34px 0 12px;font-weight:800}.login p{font-size:18px;margin:0}
+.login .go{background:#fff;color:var(--text)}.login .go2{color:#fff}
+.lc{transform:rotate(-5deg);margin:20px -6px 0}.lc .chq{margin:0 0 -6px}
+.step{display:grid;grid-template-columns:64px 1fr 64px;align-items:center;text-align:center;margin:6px 0 14px}.step button{height:64px;border-radius:16px;background:var(--coming-bg);color:var(--coming);display:grid;place-items:center}.step b{font-size:32px;font-weight:800;display:block;line-height:1.1}
+.empty{background:#fff;border-radius:12px;padding:20px;text-align:center;font-weight:600}
+@media(max-height:780px){.dl{flex-wrap:nowrap}.add{gap:7px;padding-top:4px}.pad button{height:44px}.go{min-height:52px}.amt{min-height:64px;padding:4px 14px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage">
+<div class="side"><h1>Cheque diary, working prototype</h1><p>Tap the phone. Sample cheques only, and today is fixed at Friday 25 December 2026.</p><nav id="jump"></nav><div class="timer" id="timer">Tap a round tick, then confirm, to time it.</div></div>
+<main class="phone" id="phone"></main>
+</div>
+<script>
+{
+const DAY = 86_400_000;
+const toUtc = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
+const fromUtc = (n) => new Date(n).toISOString().slice(0, 10);
+function todayInColombo(now = new Date()) {
+    return new Date(now.getTime() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+}
+const monthOf = (d) => d.slice(0, 7);
+const addDays = (d, n) => fromUtc(toUtc(d) + n * DAY);
+const daysBetween = (from, to) => Math.round((toUtc(to) - toUtc(from)) / DAY);
+const weekday = (d) => new Date(toUtc(d)).getUTCDay();
+function addMonths(month, n) {
+    const i = +month.slice(0, 4) * 12 + (+month.slice(5, 7) - 1) + n;
+    return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`;
+}
+function lastValidDay(chequeDate) {
+    const m = addMonths(monthOf(chequeDate), 6);
+    const lastDay = daysBetween(`${m}-01`, `${addMonths(m, 1)}-01`);
+    return `${m}-${String(Math.min(+chequeDate.slice(8, 10), lastDay)).padStart(2, '0')}`;
+}
+const isBankClosed = (d, holidays) => weekday(d) === 0 || weekday(d) === 6 || d in holidays;
+function nextBankDay(d, holidays) {
+    let x = d;
+    while (isBankClosed(x, holidays))
+        x = addDays(x, 1);
+    return x;
+}
+function stateOf(c, today) {
+    if (c.status !== 'given')
+        return c.status;
+    if (today > lastValidDay(c.chequeDate))
+        return 'expired';
+    const d = daysBetween(today, c.chequeDate);
+    if (d < 0)
+        return 'waiting';
+    if (d === 0)
+        return 'today';
+    return d <= 6 ? 'soon' : 'coming';
+}
+const usesBudget = (c) => c.status === 'given' || c.status === 'paid';
+const sum = (cs) => cs.reduce((t, c) => t + c.amountCents, 0);
+function monthSummary(cs, budgets, month, defaultBudget) {
+    const mine = cs.filter((c) => usesBudget(c) && monthOf(c.chequeDate) === month);
+    const budget = budgets[month] ?? defaultBudget;
+    const given = sum(mine);
+    const paid = sum(mine.filter((c) => c.status === 'paid'));
+    return {
+        month, budget, given, paid, unpaid: given - paid,
+        left: Math.max(0, budget - given), over: Math.max(0, given - budget),
+        usedPct: budget > 0 ? Math.round((given / budget) * 100) : given > 0 ? 100 : 0,
+    };
+}
+const levelOf = (s) => (s.over > 0 ? 'over' : s.usedPct >= 80 ? 'near' : 'ok');
+function checkNewCheque(cs, budgets, defaultBudget, amountCents, chequeDate, holidays) {
+    const draft = { id: '_', chequeNo: '', dealerId: '', amountCents, chequeDate, status: 'given' };
+    const after = monthSummary([...cs, draft], budgets, monthOf(chequeDate), defaultBudget);
+    const level = levelOf(after);
+    if (level === 'over') {
+        for (let i = 1; i <= 3; i++) {
+            const m = addMonths(monthOf(chequeDate), i);
+            const s = monthSummary(cs, budgets, m, defaultBudget);
+            if (s.left >= amountCents) {
+                return { after, level, suggestedDate: nextBankDay(`${m}-01`, holidays), suggestedLeft: s.left };
+            }
+        }
+    }
+    return { after, level, suggestedDate: null, suggestedLeft: 0 };
+}
+function bankNeed(cs, today, days = 7) {
+    const end = addDays(today, days - 1);
+    const open = cs.filter((c) => c.status === 'given' && stateOf(c, today) !== 'expired');
+    const late = sum(open.filter((c) => c.chequeDate < today));
+    const upcoming = sum(open.filter((c) => c.chequeDate >= today && c.chequeDate <= end));
+    return { late, upcoming, total: late + upcoming };
+}
+function nextChequeNo(last) {
+    return String(Number(last) + 1).padStart(last.length, '0');
+}
+function formatRs(cents) {
+    const whole = Math.floor(cents / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    const c = cents % 100;
+    return `Rs ${whole}${c ? '.' + String(c).padStart(2, '0') : ''}`;
+}
+function formatLakhs(cents) {
+    const l = cents / 10_000_000;
+    if (l < 1)
+        return formatRs(cents);
+    const n = l.toFixed(2).replace(/\.?0+$/, '');
+    return `${n} ${n === '1' ? 'lakh' : 'lakhs'}`;
+}
+
+const P={home:'<path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/>',list:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 5v14M12 10h6M12 14h4"/>',plus:'<path d="M12 5v14M5 12h14"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 2v5M16 2v5"/>',chart:'<path d="M5 21V11M12 21V4M19 21v-7"/>',bell:'<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 8H4c0-1 2-2 2-8M10 21h4"/>',check:'<path d="m5 12.5 4.5 4.5L19 7"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',warn:'<path d="M12 3 2 20h20zM12 10v4M12 17v.01"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',back:'<path d="m15 5-7 7 7 7"/>',next:'<path d="m9 5 7 7-7 7"/>',bank:'<path d="M3 10 12 4l9 6zM5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"/>',find:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',undo:'<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>',edit:'<path d="M4 20h4L20 8l-4-4L4 16z"/>',ban:'<circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/>',ret:'<path d="M20 12H5M11 6l-6 6 6 6"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 4-7 8-7s8 2 8 7"/>',msg:'<path d="M4 4h16v12H9l-5 4z"/>',del:'<path d="M9 5h12v14H9l-6-7zM12 9l6 6M18 9l-6 6"/>',minus:'<path d="M5 12h14"/>',wallet:'<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M16 15h2"/>'};
+const ic=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+const esc=s=>String(s).replace(/[&<>"']/g,m=>'&#'+m.charCodeAt(0)+';');
+const TODAY='2026-12-25',HOL={'2026-12-23':'Unduvap Poya Day','2026-12-25':'Christmas Day','2027-01-15':'Thai Pongal Day','2027-01-22':'Duruthu Poya Day'},DEF=200000000;
+const MN=['January','February','March','April','May','June','July','August','September','October','November','December'],WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const D=[['n','Nimal Traders',30,150000],['p','Perera Stores',15,240000],['l','Lanka Rice Mills',30,275000],['s','Sunrise Distributors',15,130000],['c','City Wholesale',15,180000],['h','Hameed and Sons',7,95000]].map(a=>({id:a[0],name:a[1],days:a[2],usual:a[3]*100}));
+const mk=(no,d,k,a,s='given',p=null)=>({id:no,chequeNo:no,dealerId:k,amountCents:a*100,chequeDate:d,status:s,paidOn:p});
+let C=[
+mk('004478','2026-08-06','l',410000,'paid','2026-08-06'),mk('004479','2026-08-14','c',385000,'paid','2026-08-17'),mk('004480','2026-08-25','s',520000,'paid','2026-08-26'),
+mk('004482','2026-09-07','n',460000,'paid','2026-09-08'),mk('004483','2026-09-16','p',390000,'paid','2026-09-16'),mk('004484','2026-09-28','l',610000,'paid','2026-09-30'),
+mk('004486','2026-10-05','s',540000,'paid','2026-10-05'),mk('004487','2026-10-15','c',480000,'paid','2026-10-19'),mk('004488','2026-10-27','l',700000,'paid','2026-10-28'),
+mk('004492','2026-11-04','p',520000,'paid','2026-11-05'),mk('004493','2026-11-12','n',630000,'paid','2026-11-12'),mk('004494','2026-11-19','h',90000,'returned'),mk('004495','2026-11-26','l',800000,'paid','2026-11-30'),
+mk('004498','2026-12-03','l',210000,'paid','2026-12-03'),mk('004499','2026-12-08','c',165000,'paid','2026-12-09'),mk('004500','2026-12-11','s',320000,'paid','2026-12-14'),mk('004501','2026-12-15','p',140000,'paid','2026-12-15'),
+mk('004502','2026-12-18','n',185000),mk('004503','2026-12-22','h',95000),mk('004504','2026-12-26','p',240000),mk('004505','2026-12-28','s',130000),mk('004506','2026-12-30','c',180000),
+mk('004507','2027-01-01','n',150000),mk('004508','2027-01-05','l',275000),mk('004509','2027-01-12','c',200000)];
+const B={'2026-08':150000000,'2026-09':150000000,'2026-10':180000000,'2026-11':180000000,'2026-12':200000000,'2027-01':200000000};
+const S={scr:'home',sheet:null,sel:null,filter:'waiting',q:'',month:'2026-12',day:'2026-12-28',toast:null,add:{d:null,amt:0,date:'2027-01-09'},paidOn:TODAY,t0:0,taps:0,bud:0,sms:true};
+const $=i=>document.getElementById(i),ph=$('phone');
+const dn=k=>esc(D.find(d=>d.id===k)?.name??''),dd=d=>`${+d.slice(8)} ${MN[+d.slice(5,7)-1].slice(0,3)}`,mname=m=>MN[+m.slice(5)-1],R=formatRs;
+const short=c=>c>=10000000?(c/10000000).toFixed(2).replace(/\.?0+$/,'')+'L':Math.round(c/100000)+'k';
+const by=(a,b)=>a.chequeDate<b.chequeDate?-1:1;
+const wait=()=>C.filter(c=>stateOf(c,TODAY)==='waiting').sort(by),up=()=>C.filter(c=>['today','soon','coming'].includes(stateOf(c,TODAY))).sort(by);
+const look=c=>{const s=stateOf(c,TODAY),n=daysBetween(TODAY,c.chequeDate),nb=nextBankDay(c.chequeDate,HOL);
+ if(s==='waiting')return['late','clock',`Waiting ${-n} day${n===-1?'':'s'}`];if(s==='expired')return['off','ban','Older than 6 months'];
+ if(s==='paid')return['paid','check',`Paid ${dd(c.paidOn)}`];if(s==='returned')return['off','ret','Returned by bank'];if(s==='cancelled')return['off','ban','Cancelled'];
+ const w=n===0?'Today':n===1?'Tomorrow':`In ${n} days`;return[n<=6?'soon':'coming','cal',nb!==c.chequeDate?`Bank opens ${dd(nb)}`:w]};
+const chq=(c,act=true)=>{const[k,i,w]=look(c),open=c.status==='given';return`<article class="chq ${k}"><div class="stub"><b>${+c.chequeDate.slice(8)}</b><span>${dd(c.chequeDate).slice(-3)}</span></div><button class="cb" data-a="open" data-v="${c.id}"><b>${dn(c.dealerId)}</b><strong>${R(c.amountCents)}</strong><span class="why">${ic(i)}${w}</span></button>${act&&open?`<button class="tk" data-a="ask" data-v="${c.id}" aria-label="Mark cheque ${c.chequeNo} paid"><span>Paid?</span></button>`:c.status==='paid'?`<div class="tk"><span>${ic('check')}</span></div>`:''}</article>`};
+const bar=()=>`<nav class="bar" aria-label="Main">${[['home','home','Home'],['list','list','Cheques'],0,['cal','cal','Calendar'],['months','chart','Months']].map(t=>t?`<button data-a="go" data-v="${t[0]}" class="${S.scr===t[0]?'on':''}">${ic(t[1])}${t[2]}</button>`:`<button class="plus" data-a="go" data-v="add" aria-label="Add a cheque">${ic('plus')}</button>`).join('')}</nav>`;
+const gauge=s=>{const t=Math.max(s.budget,s.given)||1;return`<div class="gauge"><i class="g1" style="width:${s.paid/t*100}%"></i><i class="${s.over?'g3':'g2'}" style="width:${s.unpaid/t*100}%"></i></div>`};
+const V={
+login:()=>`<div class="login"><div class="lc">${chq(C.find(c=>c.id==='004498'),false)}</div><h1>Cheque diary</h1><p>Know what you can give before you sign the cheque.</p><div class="sp"></div><button class="go" data-a="go" data-v="home"><svg viewBox="0 0 24 24" aria-hidden="true">${P.user}</svg>Continue with Google</button><button class="go2" data-a="go" data-v="home">Use password instead</button><p style="font-size:16px;text-align:center">Only family accounts can open this diary.</p></div>`,
+home:()=>{const s=monthSummary(C,B,'2026-12',DEF),n=bankNeed(C,TODAY),w=wait(),u=up();
+ const al=[...w.map(c=>[`clock`,`${dn(c.dealerId)} ${R(c.amountCents)} is waiting to be cashed`]),['bank',`Keep ${R(n.total)} in the bank this week`],...(u[0]?[['cal',`Next: ${dn(u[0].dealerId)}, ${dd(u[0].chequeDate)}`]]:[])].map(a=>`<span>${ic(a[0])}${a[1]}</span>`).join('');
+ const days=[...Array(7)].map((_,i)=>addDays(TODAY,i)),tot=days.map(d=>C.filter(c=>c.chequeDate===d&&c.status==='given').reduce((t,c)=>t+c.amountCents,0)),mx=Math.max(...tot,1);
+ return`<div class="scr"><header class="top"><div class="row"><button class="mon" data-a="go" data-v="months">December 2026${ic('next')}</button><span class="sp"></span><button class="ib" data-a="budget" aria-label="Change budget">${ic('wallet')}</button><button class="ib" data-a="go" data-v="alerts" aria-label="Alerts">${ic('bell')}<span class="dot">${w.length+(S.sms?1:0)}</span></button></div>
+<p class="say">${s.over?'You are over budget by':'You can still give'}</p><p class="big ${s.over?'bad':''}">${R(s.over||s.left)}</p>${gauge(s)}<div class="keys"><span><i class="g1"></i>Paid<b>${formatLakhs(s.paid)}</b></span><span><i class="${s.over?'g3':'g2'}"></i>To pay<b>${formatLakhs(s.unpaid)}</b></span><span style="text-align:right">Budget<b>${formatLakhs(s.budget)}</b></span></div></header>
+<button class="tick ${w.length?'':'calm'}" data-a="go" data-v="alerts" aria-label="Open alerts"><div class="run">${al}${al}</div></button>
+<section class="sec"><h2>Waiting to be cashed<em style="color:var(--late)">${R(n.late)}</em></h2>${w.map(c=>chq(c)).join('')||`<div class="empty">Nothing waiting. Every past cheque is ticked.</div>`}</section>
+<section class="sec" style="padding-top:8px"><h2>Next 7 days<em>${R(n.upcoming)}</em></h2><div class="week">${days.map((d,i)=>`<button class="day ${isBankClosed(d,HOL)?'shut':''} ${i?'':'now'}" data-a="day" data-v="${d}">${tot[i]?`<u>${short(tot[i])}</u><i style="height:${14+tot[i]/mx*42}px"></i>`:''}<b>${+d.slice(8)}</b>${WD[weekday(d)]}</button>`).join('')}</div><p class="note">${ic('bank')}Striped days: bank closed</p></section>
+<section class="sec"><h2>Coming up</h2>${u.slice(0,5).map(c=>chq(c)).join('')}</section></div>${bar()}`},
+add:()=>{const a=S.add,d=D.find(x=>x.id===a.d),m=monthOf(a.date),r=checkNewCheque(C,B,DEF,a.amt,a.date,HOL),k={ok:'paid',near:'soon',over:'late'}[r.level],s=r.after,no=nextChequeNo(C.map(c=>c.chequeNo).sort().at(-1)),nb=nextBankDay(a.date,HOL);
+ const opts=[['Today',0],['7 days',7],['15 days',15],['30 days',30],['45 days',45]].map(o=>[o[0],addDays(TODAY,o[1])]);const known=opts.some(o=>o[1]===a.date);
+ return`<div class="scr add" style="padding-bottom:14px"><div class="row"><button class="ib" data-a="go" data-v="home" aria-label="Close" style="margin-left:-8px">${ic('x')}</button><h1>New cheque</h1><span class="sp"></span><span class="meta">No. <b>${no}</b></span></div>
+<div class="live ${k} ${r.level==='over'?'over':''}" role="status"><div class="l1">${ic(r.level==='over'?'warn':r.level==='near'?'clock':'check')}<span>${s.over?`${mname(m)} is over by ${R(s.over)}`:`${mname(m)}: ${R(s.left)} left after this`}</span></div>${s.over?(r.suggestedDate?`<button class="fix" data-a="date" data-v="${r.suggestedDate}">${ic('cal')}<span>Use ${dd(r.suggestedDate)} instead. ${mname(monthOf(r.suggestedDate))} has ${formatLakhs(r.suggestedLeft)} free</span></button>`:''):gauge(s)}</div>
+<div class="chips dl" aria-label="Dealer"><button class="chip" data-a="newdealer">${ic('plus')}New</button>${D.map(x=>`<button class="chip ${x.id===a.d?'on':''}" data-a="dealer" data-v="${x.id}">${esc(x.name)}</button>`).join('')}</div>
+<div class="amt"><div><small>${a.amt?formatLakhs(a.amt):'Amount'}</small><b>${R(a.amt)}</b></div>${d?.usual&&a.amt!==d.usual?`<button class="usual" data-a="usual">Last time<br>${R(d.usual)}</button>`:''}</div>
+<div class="chips" aria-label="Cheque date">${!known?`<button class="chip on"><span>${dd(a.date)}<small>${WD[weekday(a.date)]}</small></span></button>`:''}${opts.map(o=>`<button class="chip ${o[1]===a.date?'on':''}" data-a="date" data-v="${o[1]}"><span>${dd(o[1])}<small>${o[0]}</small></span></button>`).join('')}<label class="chip" style="position:relative">${ic('cal')}Pick<input id="pick" type="date" aria-label="Pick a date" value="${a.date}" style="position:absolute;inset:0;opacity:0"></label></div>
+${nb!==a.date?`<div class="meta">${ic('bank')}<span>Bank closed on ${dd(a.date)}. Earliest cash day is <b>${WD[weekday(nb)]} ${dd(nb)}</b></span></div>`:''}
+<div class="sp"></div><div class="pad">${[1,2,3,4,5,6,7,8,9,'000',0,'del'].map(k=>`<button data-a="key" data-v="${k}" ${k==='del'?'aria-label="Delete"':''}>${k==='del'?ic('del'):k}</button>`).join('')}</div>
+<button class="go" data-a="save" ${a.d&&a.amt?'':'disabled'}>${a.d?a.amt?(s.over?'Save anyway':'Save cheque'):'Enter the amount':'Choose a dealer'}</button></div>`},
+list:()=>{const f={waiting:wait(),coming:up(),paid:C.filter(c=>c.status==='paid').sort(by).reverse(),all:[...C].sort(by).reverse()};
+ return`<div class="scr"><header class="ph"><h1>Cheques</h1><div class="find">${ic('find')}<input id="q" type="search" placeholder="Dealer, amount or cheque no." aria-label="Search cheques" value="${esc(S.q)}"></div></header><div class="sec"><div class="chips" style="margin:0 -16px 12px;padding:0 16px">${[['waiting','Waiting'],['coming','Coming'],['paid','Paid'],['all','All']].map(x=>`<button class="chip ${S.filter===x[0]?'on':''}" data-a="filter" data-v="${x[0]}">${x[1]} ${f[x[0]].length}</button>`).join('')}</div><div id="rows">${rows(f[S.filter])}</div></div></div>${bar()}`},
+cal:()=>{const m=S.month,n=daysBetween(m+'-01',addMonths(m,1)+'-01'),s=monthSummary(C,B,m,DEF),sel=C.filter(c=>c.chequeDate===S.day).sort(by);
+ return`<div class="scr"><header class="ph"><div class="row"><button class="ib" data-a="mon" data-v="-1" aria-label="Previous month">${ic('back')}</button><h1 class="sp" style="text-align:center">${mname(m)} ${m.slice(0,4)}</h1><button class="ib" data-a="mon" data-v="1" aria-label="Next month">${ic('next')}</button></div><p style="text-align:center">${R(s.given)} given, ${s.over?R(s.over)+' over':R(s.left)+' left'}</p></header><div class="sec" style="padding-top:12px"><div class="cal">${WD.map(w=>`<span>${w}</span>`).join('')}${[...Array(weekday(m+'-01'))].map(()=>'<span></span>').join('')}${[...Array(n)].map((_,i)=>{const d=`${m}-${String(i+1).padStart(2,'0')}`,x=C.filter(c=>c.chequeDate===d&&usesBudget(c)),k=x.length?look(x.find(c=>c.status==='given')??x[0])[0]:'';return`<button class="cd ${x.length?'has '+k:''} ${isBankClosed(d,HOL)?'shut':''} ${d===S.day?'sel':''}" data-a="pickday" data-v="${d}">${i+1}${x.length?`<u>${short(x.reduce((t,c)=>t+c.amountCents,0))}</u>`:''}</button>`}).join('')}</div><h2 style="margin-top:16px">${WD[weekday(S.day)]} ${dd(S.day)}</h2>${sel.map(c=>chq(c)).join('')||`<div class="empty">${HOL[S.day]?esc(HOL[S.day])+'. Bank closed.':'No cheques on this day.'}</div>`}</div></div>${bar()}`},
+months:()=>{const ms=['2027-01','2026-12','2026-11','2026-10','2026-09','2026-08'].map(m=>monthSummary(C,B,m,DEF)),mx=Math.max(...ms.flatMap(s=>[s.budget,s.given]));
+ return`<div class="scr"><header class="ph"><h1>Months</h1><p>The black line is that month's budget.</p></header><div class="sec">${ms.map(s=>`<button class="mrow ${s.over?'late':s.month==='2026-12'?'soon':s.month>'2026-12'?'coming':'paid'}" data-a="openmonth" data-v="${s.month}"><span class="row"><b>${mname(s.month)}</b><em>${s.over?R(s.over)+' over':R(s.left)+' left'}</em></span><span class="mb" style="display:block"><i style="width:${s.given/mx*100}%"></i><s style="left:calc(${s.budget/mx*100}% - 3px)"></s></span><small>Gave ${formatLakhs(s.given)} of ${formatLakhs(s.budget)}</small></button>`).join('')}<h2 style="margin-top:18px">Who you pay most, last 6 months</h2>${D.map(d=>[d,C.filter(c=>c.dealerId===d.id&&usesBudget(c)&&c.chequeDate<='2026-12-31').reduce((t,c)=>t+c.amountCents,0)]).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>`<button class="mrow" data-a="dealerpage" data-v="${x[0].id}"><span class="row"><b>${esc(x[0].name)}</b><em style="color:var(--text)">${formatLakhs(x[1])}</em></span></button>`).join('')}</div></div>${bar()}`},
+alerts:()=>{const w=wait(),n=bankNeed(C,TODAY),c=C.find(x=>x.id==='004502');return`<div class="scr"><header class="ph"><div class="row"><button class="ib" data-a="go" data-v="home" aria-label="Back" style="margin-left:-10px">${ic('back')}</button><h1>Alerts</h1></div></header><div class="sec">${S.sms?`<h2>${ic('msg')}Bank message matched</h2><div class="slip paid" style="background:var(--paid-bg)"><span>Cheque 004502 was cashed</span><strong>${R(c.amountCents)}</strong><span style="margin-bottom:12px">${dn(c.dealerId)}, 18 Dec</span><button class="go g" data-a="sms">${ic('check')}Yes, mark paid</button></div>`:''}<h2 style="margin-top:16px">Waiting to be cashed</h2>${w.map(x=>chq(x)).join('')||'<div class="empty">Nothing waiting.</div>'}<h2 style="margin-top:16px">Money to keep in the bank</h2><div class="mrow soon"><span class="row"><b>Waiting cheques</b><em>${R(n.late)}</em></span><span class="row"><b>Next 7 days</b><em>${R(n.upcoming)}</em></span><span class="row" style="border-top:2px solid var(--line);margin-top:8px;padding-top:8px"><b>Total</b><em style="font-size:22px">${R(n.total)}</em></span></div></div></div>${bar()}`},
+dealer:()=>{const d=D.find(x=>x.id===S.sel),x=C.filter(c=>c.dealerId===d.id).sort(by).reverse(),o=x.filter(c=>c.status==='given');return`<div class="scr"><header class="ph"><div class="row"><button class="ib" data-a="go" data-v="months" aria-label="Back" style="margin-left:-10px">${ic('back')}</button><h1>${esc(d.name)}</h1></div><p class="say">Still to be cashed</p><p class="big" style="font-size:36px;margin:0">${R(o.reduce((t,c)=>t+c.amountCents,0))}</p><p>${o.length} open, ${x.length} in total. Usual credit: ${d.days} days</p></header><div class="sec">${x.map(c=>chq(c)).join('')}</div></div>${bar()}`}
+};
+const rows=l=>{const q=S.q.trim().toLowerCase(),n=q.replace(/,/g,'');return l.filter(c=>!q||dn(c.dealerId).toLowerCase().includes(q)||c.chequeNo.includes(q)||String(c.amountCents/100).includes(n)).map(c=>chq(c)).join('')||'<div class="empty">No cheques here.</div>'};
+const slip=(c,k)=>`<div class="slip ${k}"><span>${dn(c.dealerId)}</span><strong>${R(c.amountCents)}</strong><span>Cheque ${c.chequeNo}, dated ${dd(c.chequeDate)}</span></div>`;
+const SH={
+paid:()=>{const c=C.find(x=>x.id===S.sel);return`<h2>Was this cheque cashed?</h2>${slip(c,'paid')}<div class="seg">${[['Today',TODAY],['Yesterday',addDays(TODAY,-1)],[WD[weekday(addDays(TODAY,-2))]+' '+dd(addDays(TODAY,-2)),addDays(TODAY,-2)]].map(o=>`<button class="chip ${S.paidOn===o[1]?'on':''}" data-a="paidon" data-v="${o[1]}">${o[0]}</button>`).join('')}</div><button class="go g" data-a="yes">${ic('check')}Yes, mark paid</button><button class="go2" data-a="close">Not yet</button>`},
+cheque:()=>{const c=C.find(x=>x.id===S.sel),l=look(c);return`<h2>Cheque ${c.chequeNo}</h2><div class="${l[0]}">${slip(c,l[0])}<p class="why" style="margin:0 0 12px;font-size:17px">${ic(l[1])}${l[2]}</p></div>${c.status==='given'?`<button class="go g" data-a="ask" data-v="${c.id}">${ic('check')}Mark paid</button><div style="height:12px"></div><button class="act" data-a="dealerpage" data-v="${c.dealerId}">${ic('user')}All cheques to ${dn(c.dealerId)}</button><button class="act" data-a="set" data-v="returned" style="color:var(--late)">${ic('ret')}Bank returned it</button><button class="act" data-a="set" data-v="cancelled">${ic('ban')}Cancel this cheque</button>`:`<button class="act" data-a="set" data-v="given">${ic('undo')}Change back to not cashed</button>`}<button class="go2" data-a="close">Close</button>`},
+budget:()=>{const s=monthSummary(C,B,'2026-12',DEF),b=S.bud;return`<h2>December budget</h2><div class="step"><button data-a="bud" data-v="${b-10000000}" aria-label="One lakh less">${ic('minus')}</button><div><b>${formatLakhs(b)}</b>${R(b)}</div><button data-a="bud" data-v="${b+10000000}" aria-label="One lakh more">${ic('plus')}</button></div><div class="seg">${[15,20,25,30].map(x=>`<button class="chip ${b===x*10000000?'on':''}" data-a="bud" data-v="${x*10000000}">${x} lakhs</button>`).join('')}</div><div class="live ${s.given>b?'late':'paid'}" style="margin-bottom:14px">${ic(s.given>b?'warn':'check')} Already given ${R(s.given)}. ${s.given>b?`${R(s.given-b)} over.`:`${R(b-s.given)} left.`}</div><button class="go" data-a="budsave">Save budget</button><button class="go2" data-a="close">Close</button>`},
+newdealer:()=>`<h2>New dealer</h2><label>Name<div class="find" style="box-shadow:inset 0 0 0 2px var(--ink);margin:6px 0 14px"><input id="nd" autocomplete="off" maxlength="40"></div></label><button class="go" data-a="dealersave">Add dealer</button><button class="go2" data-a="close">Close</button>`};
+function draw(){const y=ph.querySelector('.scr')?.scrollTop??0,same=ph.dataset.s===S.scr;ph.dataset.s=S.scr;ph.innerHTML=V[S.scr]()+(S.toast?`<div class="toast" role="status">${S.toast.stamp?`<span class="stamp" style="background:#fff">${S.toast.stamp}</span>`:''}<span><b>${S.toast.t}</b>${S.toast.s??''}</span>${S.toast.undo?`<button class="undo" data-a="undo">${ic('undo')}Undo</button>`:''}</div>`:'')+(S.sheet?`<div class="shade" data-a="shade"><div class="sheet" role="dialog" aria-modal="true">${SH[S.sheet]()}</div></div>`:'');if(same&&ph.querySelector('.scr'))ph.querySelector('.scr').scrollTop=y}
+let tt;const toast=(t,s,undo,stamp)=>{clearTimeout(tt);S.toast={t,s,undo,stamp};tt=setTimeout(()=>{S.toast=null;draw()},8000)};
+const start=()=>{S.t0=performance.now();S.taps=1},done=w=>{if(S.t0)$('timer').innerHTML=`<b>${((performance.now()-S.t0)/1000).toFixed(1)} seconds, ${S.taps} taps</b>${w}`;S.t0=0};
+const swap=(id,p)=>{const old=C.find(c=>c.id===id);C=C.map(c=>c.id===id?{...c,...p}:c);return()=>{C=C.map(c=>c.id===id?old:c)}};
+const A={
+go(v){S.sheet=null;S.scr=v;S.toast=null;if(v==='add'){start();S.add={d:null,amt:0,date:addDays(TODAY,15)}}},
+open(v){S.sel=v;S.sheet='cheque'},ask(v){if(!S.t0)start();else S.taps++;S.toast=null;S.sel=v;S.paidOn=TODAY;S.sheet='paid'},paidon(v){S.paidOn=v},
+yes(){S.taps++;const c=C.find(x=>x.id===S.sel),u=swap(S.sel,{status:'paid',paidOn:S.paidOn});if(S.sel==='004502')S.sms=false;S.sheet=null;toast(R(c.amountCents),dn(c.dealerId),u,'PAID');done('Cheque marked paid')},
+sms(){start();const u=swap('004502',{status:'paid',paidOn:TODAY});S.sms=false;toast(R(18500000),'Nimal Traders',()=>{u();S.sms=true},'PAID');done('Marked paid from the bank message')},
+undo(){S.toast.undo();S.toast=null},close(){S.sheet=null;S.t0=0},shade(_,e){if(e.target.classList.contains('shade'))A.close()},
+set(v){const c=C.find(x=>x.id===S.sel),u=swap(S.sel,{status:v,paidOn:null});S.sheet=null;toast({returned:'Marked returned',cancelled:'Cheque cancelled',given:'Changed back'}[v],dn(c.dealerId),u)},
+dealer(v){const d=D.find(x=>x.id===v);S.add.d=v;S.add.date=addDays(TODAY,d.days)},usual(){S.add.amt=D.find(x=>x.id===S.add.d).usual},date(v){S.add.date=v},
+key(v){let n=String(S.add.amt/100);if(n==='0')n='';n=v==='del'?n.slice(0,-1):n+v;if(n.length<=9)S.add.amt=(+n||0)*100},
+save(){const a=S.add,no=nextChequeNo(C.map(c=>c.chequeNo).sort().at(-1));C.push(mk(no,a.date,a.d,a.amt/100));D.find(d=>d.id===a.d).usual=a.amt;const s=monthSummary(C,B,monthOf(a.date),DEF);S.scr='home';toast(`Cheque ${no} saved`,`${mname(s.month)}: ${s.over?R(s.over)+' over':R(s.left)+' left'}`,()=>{C=C.filter(c=>c.id!==no)});done('Cheque saved')},
+newdealer(){S.sheet='newdealer'},dealersave(){const n=$('nd').value.trim();if(!n)return;const id='x'+D.length;D.unshift({id,name:n,days:30,usual:0});S.sheet=null;A.dealer(id)},
+filter(v){S.filter=v},mon(v){S.month=addMonths(S.month,+v);S.day=S.month+'-01'},pickday(v){S.day=v},day(v){S.scr='cal';S.month=monthOf(v);S.day=v},openmonth(v){S.month=v;S.day=C.filter(c=>monthOf(c.chequeDate)===v).sort(by)[0]?.chequeDate??v+'-01';S.scr='cal'},
+dealerpage(v){S.sheet=null;S.sel=v;S.scr='dealer'},budget(){S.bud=B['2026-12'];S.sheet='budget'},bud(v){S.bud=Math.max(0,+v)},budsave(){B['2026-12']=S.bud;S.sheet=null;toast('Budget saved',formatLakhs(S.bud))}};
+ph.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;if(S.t0&&!['ask','yes','go','sms'].includes(a))S.taps++;else if(a==='save')S.taps++;A[a]?.(b.dataset.v,e);draw();if(S.sheet==='newdealer')$('nd').focus()});
+ph.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;const f={waiting:wait(),coming:up(),paid:C.filter(c=>c.status==='paid'),all:C};if(S.q)S.filter='all';$('rows').innerHTML=rows([...f[S.filter]].sort(by).reverse())}});
+ph.addEventListener('change',e=>{if(e.target.id==='pick'&&e.target.value){S.add.date=e.target.value;draw()}});
+const J={home:'Home',add:'Add',over:'Over budget',confirm:'Confirm paid',list:'Cheques',cal:'Calendar',months:'Months',alerts:'Alerts',budget:'Budget',login:'Sign in'};
+$('jump').innerHTML=Object.entries(J).map(([k,v])=>`<a href="#${k}">${v}</a>`).join('');
+const route=()=>{const h=location.hash.slice(1);if(!h)return draw();S.sheet=null;S.toast=null;
+ if(h==='over'){A.go('add');A.dealer('l');S.add.amt=40000000;S.add.date='2026-12-29'}else if(h==='ready'){A.go('add');A.dealer('p');S.add.amt=24000000}else if(h==='confirm'){S.scr='home';A.ask('004503')}else if(h==='paid'){S.scr='home';A.ask('004503');A.yes()}else if(h==='budget'){S.scr='home';A.budget()}else if(h==='cheque'){S.scr='list';A.open('004502')}else if(h==='dealer')A.dealerpage('l');else if(V[h])A.go(h);S.t0=0;draw()};
+addEventListener('hashchange',route);route();
+}
+</script>
+</body>
+</html>

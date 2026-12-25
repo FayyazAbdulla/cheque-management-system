@@ -1,0 +1,138 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  addMonths, bankNeed, checkNewCheque, daysBetween, fillBudgets, formatLakhs, formatRs, isBankClosed, lastValidDay,
+  levelOf, matchesSearch, monthSummary, nextBankDay, nextChequeNo, stateOf, suggestChequeNo, todayInColombo, type Cheque, type Status,
+} from './cheques.ts';
+
+const HOL = { '2026-12-25': 'Christmas Day' };
+const TODAY = '2026-12-25';
+const rs = (n: number) => n * 100;
+const c = (chequeNo: string, chequeDate: string, amount: number, status: Status = 'given'): Cheque =>
+  ({ id: chequeNo, chequeNo, dealerId: 'd', amountCents: rs(amount), chequeDate, status });
+
+const BOOK = [
+  c('004498', '2026-12-03', 210_000, 'paid'), c('004499', '2026-12-08', 165_000, 'paid'),
+  c('004500', '2026-12-11', 320_000, 'paid'), c('004501', '2026-12-15', 140_000, 'paid'),
+  c('004502', '2026-12-18', 185_000), c('004503', '2026-12-22', 95_000),
+  c('004504', '2026-12-26', 240_000), c('004505', '2026-12-28', 130_000), c('004506', '2026-12-30', 180_000),
+  c('004507', '2027-01-01', 150_000), c('004508', '2027-01-05', 275_000), c('004509', '2027-01-12', 200_000),
+];
+const BUD = { '2026-12': rs(2_000_000) };
+const DEF = rs(2_000_000);
+
+test('month summary: 20 lakh budget, 16.65 given, 3.35 left', () => {
+  const s = monthSummary(BOOK, BUD, '2026-12', DEF);
+  assert.equal(s.given, rs(1_665_000));
+  assert.equal(s.paid, rs(835_000));
+  assert.equal(s.unpaid, rs(830_000));
+  assert.equal(s.left, rs(335_000));
+  assert.equal(s.over, 0);
+  assert.equal(levelOf(s), 'near');
+});
+
+test('ticking a cheque paid never changes what is left', () => {
+  const after = BOOK.map((x) => (x.chequeNo === '004502' ? { ...x, status: 'paid' as const, paidOn: TODAY } : x));
+  assert.equal(monthSummary(after, BUD, '2026-12', DEF).left, rs(335_000));
+});
+
+test('returned and cancelled cheques give the budget back', () => {
+  for (const status of ['returned', 'cancelled'] as const) {
+    const after = BOOK.map((x) => (x.chequeNo === '004502' ? { ...x, status } : x));
+    assert.equal(monthSummary(after, BUD, '2026-12', DEF).left, rs(520_000));
+  }
+});
+
+test('exactly on budget is not over; one cent more is', () => {
+  assert.equal(checkNewCheque(BOOK, BUD, DEF, rs(335_000), '2026-12-29', HOL).level, 'near');
+  const r = checkNewCheque(BOOK, BUD, DEF, rs(335_000) + 1, '2026-12-29', HOL);
+  assert.equal(r.level, 'over');
+  assert.equal(r.after.over, 1);
+});
+
+test('over budget offers the next month with room', () => {
+  const r = checkNewCheque(BOOK, BUD, DEF, rs(400_000), '2026-12-29', HOL);
+  assert.equal(r.after.over, rs(65_000));
+  assert.equal(r.suggestedDate, '2027-01-01');
+  assert.equal(r.suggestedLeft, rs(1_375_000));
+});
+
+test('no month has room: no suggestion', () => {
+  assert.equal(checkNewCheque(BOOK, BUD, DEF, rs(9_000_000), '2026-12-29', HOL).suggestedDate, null);
+});
+
+test('states around today', () => {
+  const at = (d: string) => stateOf(c('1', d, 1), TODAY);
+  assert.equal(at('2026-12-24'), 'waiting');
+  assert.equal(at('2026-12-25'), 'today');
+  assert.equal(at('2026-12-26'), 'soon');
+  assert.equal(at('2026-12-31'), 'soon');
+  assert.equal(at('2027-01-01'), 'coming');
+  assert.equal(at('2026-06-25'), 'waiting');
+  assert.equal(at('2026-06-24'), 'expired');
+});
+
+test('the 26 December example: still waiting on the 30th until ticked', () => {
+  const x = c('004504', '2026-12-26', 240_000);
+  assert.equal(stateOf(x, '2026-12-30'), 'waiting');
+  assert.equal(stateOf({ ...x, status: 'paid', paidOn: '2026-12-30' }, '2026-12-30'), 'paid');
+});
+
+test('cashed in January still counts in December', () => {
+  const x = { ...c('9', '2026-12-31', 100), status: 'paid' as const, paidOn: '2027-01-04' };
+  assert.equal(monthSummary([x], {}, '2026-12', 0).given, rs(100));
+  assert.equal(monthSummary([x], {}, '2027-01', 0).given, 0);
+});
+
+test('money to keep in the bank', () => {
+  assert.deepEqual(bankNeed(BOOK, TODAY), { late: rs(280_000), upcoming: rs(550_000), total: rs(830_000) });
+});
+
+test('bank closed days', () => {
+  assert.equal(isBankClosed('2026-12-25', HOL), true);
+  assert.equal(nextBankDay('2026-12-25', HOL), '2026-12-28');
+  assert.equal(nextBankDay('2026-12-29', HOL), '2026-12-29');
+});
+
+test('dates across month ends, leap years and time zones', () => {
+  assert.equal(lastValidDay('2026-08-31'), '2027-02-28');
+  assert.equal(lastValidDay('2027-08-31'), '2028-02-29');
+  assert.equal(addMonths('2026-12', 1), '2027-01');
+  assert.equal(daysBetween('2026-12-31', '2027-01-01'), 1);
+  assert.equal(todayInColombo(new Date('2026-12-25T18:29:59Z')), '2026-12-25');
+  assert.equal(todayInColombo(new Date('2026-12-25T18:30:00Z')), '2026-12-26');
+});
+
+test('numbers and formats', () => {
+  assert.equal(nextChequeNo('004509'), '004510');
+  assert.equal(nextChequeNo('004999'), '005000');
+  assert.equal(formatRs(rs(2_000_000)), 'Rs 2,000,000');
+  assert.equal(formatRs(12_345), 'Rs 123.45');
+  assert.equal(formatLakhs(rs(185_000)), '1.85 lakhs');
+  assert.equal(formatLakhs(rs(100_000)), '1 lakh');
+  assert.equal(formatLakhs(rs(1_000_000)), '10 lakhs');
+  assert.equal(formatLakhs(rs(95_000)), 'Rs 95,000');
+});
+
+test('a month without its own budget uses the latest earlier one', () => {
+  const f = fillBudgets({ '2026-11': rs(1_800_000), '2027-01': rs(2_500_000) }, '2026-10', '2027-03');
+  assert.equal(f['2026-10'], rs(1_800_000));
+  assert.equal(f['2026-12'], rs(1_800_000));
+  assert.equal(f['2027-01'], rs(2_500_000));
+  assert.equal(f['2027-03'], rs(2_500_000));
+  assert.deepEqual(fillBudgets({}, '2026-10', '2027-03'), {});
+});
+
+test('search by dealer, number, and amount with or without commas', () => {
+  const x = c('004502', '2026-12-18', 185_000);
+  for (const q of ['', 'nimal', '4502', '185000', '185,000', 'Rs 185,000']) assert.equal(matchesSearch(x, 'Nimal Traders', q), true, q);
+  for (const q of ['perera', '999', '186,000']) assert.equal(matchesSearch(x, 'Nimal Traders', q), false, q);
+});
+
+test('the next number follows the newest cheque, even in a lower-numbered book', () => {
+  const x = (chequeNo: string, createdAt: number) => ({ chequeNo, createdAt });
+  assert.equal(suggestChequeNo([]), '');
+  assert.equal(suggestChequeNo([x('004508', 1), x('004509', 2)]), '004510');
+  assert.equal(suggestChequeNo([x('900100', 1), x('000301', 5)]), '000302');
+  assert.equal(suggestChequeNo([x('000302', 1), x('000301', 5)]), '000303');
+});

@@ -1,0 +1,80 @@
+rules_version = '2';
+
+// Only people with a members/{uid} document can read or write anything.
+// members is written only by scripts/add-member.ts (Admin SDK), never by the app.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isMember() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/members/$(request.auth.uid));
+    }
+    function isMoney(v) { return v is int && v >= 0 && v <= 100000000000; }
+    function isDate(v) { return v is string && v.matches('^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'); }
+
+    function validCheque(id) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['chequeNo', 'dealerId', 'dealerName', 'amountCents', 'chequeDate', 'status',
+                               'paidOn', 'note', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
+        && d.keys().hasAll(['chequeNo', 'dealerId', 'dealerName', 'amountCents', 'chequeDate', 'status',
+                            'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
+        && d.chequeNo is string && d.chequeNo.matches('^[0-9]{1,12}$') && d.chequeNo == id
+        && d.dealerId is string && d.dealerId.size() > 0
+        && d.dealerName is string && d.dealerName.size() > 0 && d.dealerName.size() <= 60
+        && isMoney(d.amountCents) && d.amountCents > 0
+        && isDate(d.chequeDate)
+        && d.status in ['given', 'paid', 'returned', 'cancelled']
+        && (d.status == 'paid' ? isDate(d.get('paidOn', null)) : d.get('paidOn', null) == null)
+        && (d.get('note', null) == null || (d.note is string && d.note.size() <= 200))
+        && d.updatedAt == request.time && d.updatedBy == request.auth.uid;
+    }
+
+    match /members/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+
+    // The document id is the cheque number, so the same number can never be saved twice.
+    match /cheques/{id} {
+      allow read: if isMember();
+      allow create: if isMember() && validCheque(id)
+        && request.resource.data.status == 'given'
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update: if isMember() && validCheque(id)
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false; // cancel instead, so history stays
+    }
+
+    match /dealers/{id} {
+      allow read: if isMember();
+      allow create, update: if isMember()
+        && request.resource.data.keys().hasOnly(['name', 'creditDays', 'lastAmountCents', 'hidden', 'updatedAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
+        && request.resource.data.creditDays is int
+        && request.resource.data.creditDays >= 0 && request.resource.data.creditDays <= 180
+        && isMoney(request.resource.data.get('lastAmountCents', 0));
+      allow delete: if false; // hide instead
+    }
+
+    match /budgets/{month} {
+      allow read: if isMember();
+      allow create, update: if isMember()
+        && month.matches('^20[0-9]{2}-(0[1-9]|1[0-2])$')
+        && request.resource.data.keys().hasOnly(['budgetCents', 'updatedAt', 'updatedBy'])
+        && isMoney(request.resource.data.budgetCents);
+      allow delete: if false;
+    }
+
+    match /settings/app {
+      allow read: if isMember();
+      allow create, update: if isMember()
+        && request.resource.data.keys().hasOnly(['defaultBudgetCents', 'language', 'updatedAt'])
+        && isMoney(request.resource.data.defaultBudgetCents)
+        && request.resource.data.language in ['en', 'si', 'ta'];
+      allow delete: if false;
+    }
+  }
+}

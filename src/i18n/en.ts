@@ -1,0 +1,78 @@
+/** Every word on the screen lives here. To translate, copy this file and change the text. */
+export const t = {
+  appName: 'Cheque diary',
+  tagline: 'Know what you can give before you sign the cheque.',
+  months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  days: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+
+  google: 'Continue with Google', usePassword: 'Use password instead', useGoogle: 'Use Google instead',
+  email: 'Email', password: 'Password', signIn: 'Sign in',
+  signInFailed: 'Could not sign in. Check the details and the signal, then try again.',
+  familyOnly: 'Only family accounts can open this diary.',
+  notApproved: 'This account is not on the family list. Ask your family to add it.', otherAccount: 'Use another account',
+  opening: 'Opening the diary', cannotOpen: 'The diary could not be opened.', tryAgain: 'Try again',
+  noSignal: 'No signal. Changes are saved on this phone.',
+  practice: 'Practice: made-up cheques, dated 25 Dec 2026', practiceReset: 'Start practice again',
+  signedInAs: (n: string) => `Signed in as ${n}`, signOut: 'Sign out',
+  unsent: 'Some changes are not sent yet. Find a signal, then sign out.',
+
+  home: 'Home', cheques: 'Cheques', calendar: 'Calendar', monthsTab: 'Months', addCheque: 'Add a cheque',
+  back: 'Back', close: 'Close', alerts: 'Alerts', change: 'Change', undo: 'Undo',
+
+  canGive: 'You can still give', overBy: 'You are over budget by', noBudget: 'No budget set yet',
+  setBudget: (m: string) => `Set ${m} budget`,
+  paid: 'Paid', toPay: 'To pay', budget: 'Budget', changeBudget: 'Change budget',
+  tickWaiting: (d: string, a: string) => `${d} ${a} is waiting to be cashed`,
+  tickBank: (a: string) => `Keep ${a} in the bank this week`,
+  tickNext: (d: string, date: string) => `Next: ${d}, ${date}`,
+  tickCalm: 'Nothing waiting. Nothing due this week.',
+  waitingTitle: 'Waiting to be cashed', nothingWaiting: 'Nothing waiting. Every past cheque is ticked.',
+  next7: 'Next 7 days', striped: 'Striped days: bank closed', comingUp: 'Coming up',
+  nothingComing: 'No cheques coming up.', firstCheque: 'Add your first cheque',
+
+  waiting: (n: number) => `Waiting ${n} day${n === 1 ? '' : 's'}`,
+  today: 'Today', tomorrow: 'Tomorrow', yesterday: 'Yesterday', inDays: (n: number) => `In ${n} days`,
+  bankOpens: (d: string) => `Bank opens ${d}`, paidOn: (d: string) => `Paid ${d}`,
+  returned: 'Returned by bank', cancelled: 'Cancelled', expired: 'Older than 6 months',
+  paidQ: 'Paid?', markPaidLabel: (no: string) => `Mark cheque ${no} paid`,
+
+  wasCashed: 'Was this cheque cashed?', yesPaid: 'Yes, mark paid', notYet: 'Not yet', otherDay: 'Another day',
+  slip: (no: string, d: string) => `Cheque ${no}, dated ${d}`, stamp: 'PAID',
+  chequeNo: (no: string) => `Cheque ${no}`, markPaid: 'Mark paid', allTo: (d: string) => `All cheques to ${d}`,
+  edit: 'Change dealer, amount or date', bankReturned: 'Bank returned it', cancelCheque: 'Cancel this cheque',
+  reopen: 'Change back to not cashed',
+  didReturn: 'Marked returned', didCancel: 'Cheque cancelled', didReopen: 'Changed back',
+
+  newCheque: 'New cheque', editCheque: (no: string) => `Change ${no}`, no: 'No.', chequeNumber: 'Cheque number',
+  leftAfter: (m: string, a: string) => `${m}: ${a} left after this`, monthOver: (m: string, a: string) => `${m} is over by ${a}`,
+  useInstead: (d: string, m: string, a: string) => `Use ${d} instead. ${m} has ${a} free`,
+  newShort: 'New', dealer: 'Dealer', amount: 'Amount', lastTime: 'Last time', chequeDate: 'Cheque date',
+  nDays: (n: number) => `${n} days`, pick: 'Pick', pickDate: 'Pick a date', del: 'Delete',
+  bankClosed: (d: string) => `Bank closed on ${d}. Earliest cash day is`,
+  chooseDealer: 'Choose a dealer', enterAmount: 'Enter the amount', enterNo: 'Enter the cheque number',
+  save: 'Save cheque', saveAnyway: 'Save anyway', saveChanges: 'Save changes',
+  duplicate: (no: string) => `Cheque ${no} is already in the diary`, open: 'Open',
+  saved: (no: string) => `Cheque ${no} saved`, notSaved: 'Not saved', notSavedWhy: 'Check the signal and try again.',
+  left: (a: string) => `${a} left`, over: (a: string) => `${a} over`,
+
+  search: 'Dealer, amount or cheque no.', searchLabel: 'Search cheques',
+  fWaiting: 'Waiting', fComing: 'Coming', fPaid: 'Paid', fAll: 'All', noCheques: 'No cheques here.',
+  older: 'Look further back',
+
+  prevMonth: 'Previous month', nextMonth: 'Next month', given: (a: string) => `${a} given`,
+  closed: 'bank closed', noneToday: 'No cheques on this day.', closedFor: (h: string) => `${h}. Bank closed.`,
+  noHolidays: (y: string) => `Bank holidays for ${y} are not loaded.`,
+  monthsHint: 'The black line is that month\'s budget.', gave: (a: string, b: string) => `Gave ${a} of ${b}`,
+  noMonths: 'Months appear here after your first cheque.', payMost: 'Who you pay most, last 6 months',
+
+  stillOpen: 'Still to be cashed',
+  dealerLine: (o: number, n: number, d: number) => `${o} open, ${n} shown. Usual credit: ${d} days`,
+  newDealer: 'New dealer', editDealer: 'Change dealer', name: 'Name', usualCredit: 'Usual credit',
+  addDealer: 'Add dealer', saveDealer: 'Save dealer', hideDealer: 'Hide from new cheques', dealerExists: 'This dealer is already in the list.',
+
+  keepTitle: 'Money to keep in the bank', waitingCheques: 'Waiting cheques', total: 'Total',
+  expiredTitle: 'Too old for the bank', expiredHint: 'The bank should refuse these. Cancel them to free the budget.',
+
+  monthBudget: (m: string) => `${m} budget`, less: 'One lakh less', more: 'One lakh more', exact: 'Type the exact amount in rupees',
+  lakhs: (n: number) => `${n} lakhs`, already: (a: string) => `Already given ${a}.`, saveBudget: 'Save budget', budgetSaved: 'Budget saved',
+};
