@@ -1,13 +1,14 @@
 :root {
-  --ink: #17181C; --ink-deep: #0B0C0E; --text: #17181C; --mute: #5F626B;
-  --paper: #FFFFFF; --ground: #F5F4F0; --line: #E4E2DB; --yellow: #FFC629;
-  --waiting: #C41E2E; --waiting-bg: #FDE9EA;
-  --soon: #B54A00; --soon-bg: #FFEBD9;
-  --coming: #6B3FD4; --coming-bg: #EFE9FD;
-  --paid: #0C7440; --paid-bg: #DFF4E8;
-  --off: #5F626B; --off-bg: #ECEBE6;
-  /* bar segments on the dark header */
-  --bar-paid: #4FD08B; --bar-to-pay: #FFA24D; --bar-over: #FF5A5F;
+  /* Google's product colours */
+  --primary: #1A73E8; --header: #FFFFFF; --text: #202124; --mute: #5F6368; --toast: #202124;
+  --paper: #FFFFFF; --ground: #F1F3F4; --line: #DADCE0; --yellow: #FBBC04;
+  --waiting: #C5221F; --waiting-bg: #FCE8E6;
+  --soon: #A85400; --soon-bg: #FEF7E0; --soon-fill: #FBBC04;
+  --coming: #1967D2; --coming-bg: #E8F0FE;
+  --paid: #137333; --paid-bg: #E6F4EA;
+  --off: #5F6368; --off-bg: #E8EAED;
+  /* bar segments */
+  --bar-paid: #34A853; --bar-to-pay: #FBBC04; --bar-over: #EA4335;
   --radius-slip: 12px; --radius-button: 14px; --radius-sheet: 26px;
   --touch: 44px;
 }

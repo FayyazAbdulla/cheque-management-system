@@ -2,7 +2,7 @@
 
 `design/prototype.html` is the working reference and `design/screens/` holds the pictures. Match them. If this text and the prototype differ, this text wins.
 
-> **Changed 25 December 2026:** only the colours changed, from blue to charcoal, warm white and violet. Shapes and layout stay exactly as in the `design/` pictures. Do not restyle them. A Profile page was added: account, budget, dealers and sign out.
+> **Changed 25 December 2026:** only the colours changed, to Google's product colours (blue, red, yellow, green on white and light grey), listed in `src/styles/tokens.css`. Shapes and layout stay exactly as in the `design/` pictures. Do not restyle them. A Profile page was added: account, budget, dealers and sign out.
 
 ## The idea
 
@@ -22,13 +22,13 @@ Full tokens are in `starter/tokens.css`.
 
 | Meaning | Colour | Icon | Words |
 |---|---|---|---|
-| Brand, headers | Charcoal `#17181C` | | |
-| Main number, main action | Yellow `#FFC629` | plus | |
-| Waiting, over budget | Red `#C41E2E` | clock, warning | "Waiting 7 days" |
-| Today and next 6 days | Orange `#B54A00` | calendar | "In 3 days" |
-| Later | Violet `#6B3FD4` | calendar | "In 11 days" |
-| Paid, within budget | Green `#0C7440` | tick | "Paid 3 Dec" |
-| Returned, cancelled, expired | Grey `#5F626B` | arrow, ban | "Returned by bank" |
+| Brand, headers | White `#FFFFFF` | | |
+| Main number, main action | Google blue `#1A73E8` | plus | |
+| Waiting, over budget | Google red `#C5221F` | clock, warning | "Waiting 7 days" |
+| Today and next 6 days | Google yellow `#FBBC04`, text `#A85400` | calendar | "In 3 days" |
+| Later | Google blue `#1967D2` | calendar | "In 11 days" |
+| Paid, within budget | Google green `#137333` | tick | "Paid 3 Dec" |
+| Returned, cancelled, expired | Google grey `#5F6368` | arrow, ban | "Returned by bank" |
 
 Budget colour: green below 80% used, orange from 80% to 100%, red above 100%.
 
