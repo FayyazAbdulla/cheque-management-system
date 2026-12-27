@@ -1,18 +1,10 @@
 /** Short sounds made by the phone itself, so there are no files to load. They must never get in the way of a tap. */
-const KEYS = { buttons: 'cheque-diary-sound', results: 'cheque-diary-sound-results' } as const;
-export type SoundGroup = keyof typeof KEYS;
+export type SoundGroup = 'buttons' | 'results';
+/** On until the database says otherwise. The choice is kept there, not on the phone. */
+const on: Record<SoundGroup, boolean> = { buttons: true, results: true };
 let ctx: AudioContext | null = null;
 
-export function soundOn(group: SoundGroup): boolean {
-  // The first version had one switch for everything, so an old "off" still counts.
-  try { return (localStorage.getItem(KEYS[group]) ?? localStorage.getItem(KEYS.buttons)) !== 'off'; } catch { return true; }
-}
-export function setSound(group: SoundGroup, on: boolean) {
-  try {
-    localStorage.setItem(KEYS.results, soundOn('results') ? 'on' : 'off');
-    localStorage.setItem(KEYS[group], on ? 'on' : 'off');
-  } catch { /* private browsing: stays on */ }
-}
+export function setSound(group: SoundGroup, yes: boolean) { on[group] = yes; }
 
 /** Each note: pitch, start and length in seconds, loudness. */
 const SOUNDS: Record<'tap' | 'done' | 'submitted' | 'bad', [number, number, number, number][]> = {
@@ -23,7 +15,7 @@ const SOUNDS: Record<'tap' | 'done' | 'submitted' | 'bad', [number, number, numb
   bad: [[260, 0, 0.16, 0.2], [190, 0.17, 0.24, 0.2]],
 };
 export function play(name: keyof typeof SOUNDS) {
-  if (!soundOn(name === 'tap' ? 'buttons' : 'results')) return;
+  if (!on[name === 'tap' ? 'buttons' : 'results']) return;
   try {
     ctx ??= new AudioContext();
     // The phone pauses sound when the app has been in the background.

@@ -10,7 +10,6 @@ import {
 } from 'firebase/firestore';
 import { checkCanteen } from '@/domain/canteen';
 import type { Budgets, Status } from '@/domain/cheques';
-import { popped, seen } from './seen';
 import type { Access, Canteen, Dealer, DiaryCheque, Prefs, SavedNotice, Store } from './types';
 
 const app = initializeApp({
@@ -72,8 +71,6 @@ export async function leave(): Promise<boolean> {
   ]);
   if (!sent) return false;
   await signOut(auth);
-  seen.set([]); // they hold cheque numbers
-  popped.set([]);
   try {
     await terminate(db);
     await clearIndexedDbPersistence(db);
@@ -126,8 +123,13 @@ export const firebaseStore: Store = {
     let canteen: Canteen | null = null;
     let prefs: Prefs | null = null;
     let news: SavedNotice[] | null = null;
+    // His settings come from the database, so the diary waits a moment for them and never opens in the wrong colours.
+    // Only a moment: with no signal, or if they cannot be read, it opens without them.
+    let waited = false;
+    const enough = () => { if (!waited) { waited = true; send(); } };
+    const timer = setTimeout(enough, 2000);
     const send = () => {
-      if (open && recent && dealers && budgets) {
+      if (open && recent && dealers && budgets && (prefs || waited)) {
         onData({ cheques: [...new Map([...open, ...recent]).values()], dealers, budgets, canteen, prefs, news });
       }
     };
@@ -154,9 +156,9 @@ export const firebaseStore: Store = {
         // "Not there" counts only when the server says so. The phone's own copy may simply not have it yet.
         if (!s.exists() && s.metadata.fromCache) return;
         const x = s.data() ?? {};
-        prefs = { theme: x.theme, soundButtons: x.soundButtons, soundResults: x.soundResults, emails: x.emails, seen: x.seen };
+        prefs = { theme: x.theme, soundButtons: x.soundButtons, soundResults: x.soundResults, emails: x.emails, seen: x.seen, popped: x.popped };
         send();
-      }, () => {}),
+      }, enough),
       onSnapshot(query(collection(db, 'notifications'), orderBy('createdAt', 'desc'), limit(60)), (s) => {
         news = s.docs.map((d) => {
           const x = d.data({ serverTimestamps: 'estimate' });
@@ -169,7 +171,7 @@ export const firebaseStore: Store = {
         send();
       }, onError),
     ];
-    return () => stops.forEach((stop) => stop());
+    return () => { clearTimeout(timer); stops.forEach((stop) => stop()); };
   },
   async addCheque(c, dealer) {
     const batch = writeBatch(db);

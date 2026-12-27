@@ -10,7 +10,6 @@ import { BottomBar, ToastBar } from './parts';
 import { AddCheque, Alerts, Calendar, Cheques, DealerPage, Home, Months, NewsPop, Profile, Settings } from './screens';
 import { Sheets } from './sheets';
 import { tapSounds } from './sound';
-import { applyTheme, theme } from './theme';
 
 const watchSignal = (cb: () => void) => {
   window.addEventListener('online', cb);
@@ -30,6 +29,11 @@ async function keepForOffline() {
     await Promise.all([...new Set(files)].map(async (f) => { if (!(await cache.match(f))) await cache.add(f); }));
     document.documentElement.dataset.offline = 'ready';
   } catch { /* the diary still works, it just needs a signal to open */ }
+}
+
+/** Earlier versions kept settings on the phone. They are in the database now, so nothing is left behind. */
+function forgetOldSettings() {
+  try { for (const k of ['theme', 'sound', 'sound-results', 'seen', 'popped']) localStorage.removeItem(`cheque-diary-${k}`); } catch { /* private browsing */ }
 }
 
 function Cover({ children }: { children: ReactNode }) {
@@ -96,7 +100,7 @@ export function App() {
   const [access, setAccess] = useState<Access>({ state: 'loading' });
   const [failed, setFailed] = useState(false);
   useEffect(tapSounds, []);
-  useEffect(() => applyTheme(theme()), []);
+  useEffect(forgetOldSettings, []);
   useEffect(() => {
     let stop = () => {};
     let gone = false;

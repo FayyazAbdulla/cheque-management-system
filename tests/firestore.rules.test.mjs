@@ -89,7 +89,7 @@ test('budgets, dealers and settings', async () => {
 test('each person keeps their own settings, and nobody else can see or change them', async () => {
   const second = env.authenticatedContext('second', { email: SECOND, email_verified: true }).firestore();
   const at = (db, id = 'dad') => doc(db, 'people', id);
-  const mine = (over = {}) => ({ theme: 'dark', soundButtons: true, soundResults: false, emails: true, seen: ['today:004510:2026-12-26'], updatedAt: serverTimestamp(), ...over });
+  const mine = (over = {}) => ({ theme: 'dark', soundButtons: true, soundResults: false, emails: true, seen: ['today:004510:2026-12-26'], popped: ['today:004510:2026-12-26'], updatedAt: serverTimestamp(), ...over });
   await assertSucceeds(getDoc(at(dad))); // before the first save
   await assertSucceeds(setDoc(at(dad), mine()));
   await assertSucceeds(setDoc(at(dad), { emails: false, updatedAt: serverTimestamp() }, { merge: true }));
@@ -100,7 +100,7 @@ test('each person keeps their own settings, and nobody else can see or change th
   }
   await assertFails(getDocs(collection(dad, 'people')));
   await assertFails(setDoc(at(stranger, 'stranger'), mine()));
-  for (const bad of [{ theme: 'pink' }, { emails: 'yes' }, { soundButtons: 1 }, { seen: 'x' }, { seen: Array(1001).fill('x') }, { admin: true }, { updatedAt: 1 }]) await assertFails(setDoc(at(dad), mine(bad)));
+  for (const bad of [{ theme: 'pink' }, { emails: 'yes' }, { soundButtons: 1 }, { seen: 'x' }, { seen: Array(1001).fill('x') }, { popped: 'x' }, { popped: Array(1001).fill('x') }, { admin: true }, { updatedAt: 1 }]) await assertFails(setDoc(at(dad), mine(bad)));
   await assertFails(deleteDoc(at(dad)));
 });
 test('saved notifications: both accounts share them, and they are never changed or removed', async () => {

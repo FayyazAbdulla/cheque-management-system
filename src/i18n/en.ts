@@ -17,7 +17,7 @@ export const t = {
   thisMonth: (m: string) => `${m} budget`, chequesGiven: 'Cheques this month', notSet: 'Not set', settings: 'Settings', sounds: 'Sounds', soundButtons: 'Button taps', soundResults: 'Saved, paid and not saved', on: 'On', off: 'Off',
   colours: 'Colours', light: 'Light', dark: 'Dark', settingsHint: 'Saved to your account, so they are the same on every phone you use.',
   emails: 'Emails', morningEmail: 'Morning email', emailHint: (to: string) => `Sent to ${to} between 7 and 8 AM, only when a cheque is due today, tomorrow, in 2 days or in a week, or is past its date and not marked paid.`,
-  gcal: 'Google Calendar', gcalOff: 'Not connected yet', gcalBusy: 'Updating the calendar', gcalOk: (w: string) => `Up to date, ${w}`, gcalBad: 'Could not update. It tries again when you open the diary.',
+  gcal: 'Google Calendar', gcalOff: 'Not connected yet', gcalBusy: 'Updating the calendar', gcalOk: (w: string) => `Up to date, ${w}`, gcalBad: 'Could not update. It tries again by itself.',
   gcalHint: 'Reminders ring at 8 AM a week before, 2 days before and on the day, and at 9 AM the day before. Every cheque that is not cashed is there.', gcalNow: 'Update now', signOut: 'Sign out',
   unsent: 'Some changes are not sent yet. Find a signal, then sign out.',
 

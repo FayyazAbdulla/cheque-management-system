@@ -84,12 +84,13 @@ service cloud.firestore {
     match /people/{uid} {
       function mine() { return isAllowed() && request.auth.uid == uid; }
       function flag(name) { return request.resource.data.get(name, true) is bool; }
+      function shortList(name) { return request.resource.data.get(name, []) is list && request.resource.data.get(name, []).size() <= 1000; }
       allow get: if mine();
       allow create, update: if mine()
-        && request.resource.data.keys().hasOnly(['theme', 'soundButtons', 'soundResults', 'emails', 'seen', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['theme', 'soundButtons', 'soundResults', 'emails', 'seen', 'popped', 'updatedAt'])
         && request.resource.data.get('theme', 'light') in ['light', 'dark']
         && flag('soundButtons') && flag('soundResults') && flag('emails')
-        && request.resource.data.get('seen', []) is list && request.resource.data.get('seen', []).size() <= 1000
+        && shortList('seen') && shortList('popped')
         && request.resource.data.updatedAt == request.time;
       allow delete: if false;
     }

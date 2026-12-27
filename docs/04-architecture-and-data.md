@@ -86,7 +86,7 @@ With no Firebase project in `.env.local` the app runs in **practice mode** (`src
 
 **`budgets/{YYYY-MM}`**: `budgetCents`, `updatedAt`, `updatedBy`
 
-**`people/{user id}`**: one person's own choices: `theme`, `soundButtons`, `soundResults`, `emails`, `seen` (notifications opened), `updatedAt`. Only that person can read it. The phone keeps a copy so the first paint and the bell are right with no signal; the account wins.
+**`people/{user id}`**: one person's own choices: `theme`, `soundButtons`, `soundResults`, `emails`, `seen` (notifications opened), `popped` (notifications that popped up), `updatedAt`. Only that person can read it. Nothing of it is in local storage. The diary waits up to 2 seconds for it when opening, then opens without it. With no signal it comes from Firestore's own offline copy, like the cheques, which sign-out clears.
 
 **`notifications/{kind:cheque:date}`**: what was announced: `kind`, `chequeId`, `month`, `days`, `createdAt`, `createdBy`. Shared, made once by whichever phone is first, never changed. No amounts, because those are always worked out from the cheques. What needs attention now still comes from `notices` in the domain, not from here.
 

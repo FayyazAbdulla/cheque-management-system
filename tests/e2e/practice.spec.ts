@@ -180,19 +180,15 @@ test('sounds: a tap, a tune of its own for a new cheque, and switches in Setting
   await page.getByRole('switch', { name: /Saved, paid/ }).tap();
   expect(await add('004512')).toEqual([]);
 });
-test('light by default; dark is chosen in Settings and stays, with no white flash', async ({ page }) => {
+test('light by default; dark is chosen in Settings and stays', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/?s=settings');
   const paper = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--paper').trim().toLowerCase());
   expect(await paper()).toBe('#fff');
   await page.getByRole('button', { name: 'Dark' }).tap();
   expect(await paper()).toBe('#2d2e31');
-  // The page alone, before any of the app's code runs, is already dark.
-  await page.route('**/_next/static/**/*.js', (r) => r.abort());
-  await page.goto('/', { waitUntil: 'commit' });
-  await expect.poll(paper).toBe('#2d2e31');
-  await page.unroute('**/_next/static/**/*.js');
   await page.goto('/?s=settings');
+  await expect.poll(paper).toBe('#2d2e31');
   await page.getByRole('button', { name: 'Light' }).tap();
   expect(await paper()).toBe('#fff');
 });
@@ -469,7 +465,11 @@ test('a new notification pops up once, opens the list, and stays in Earlier when
   await page.waitForTimeout(2200);
   await expect(pop).toHaveCount(0); // shown already
   await expect(page.getByRole('button', { name: 'Notifications 6' })).toBeVisible(); // but not read
-  await page.evaluate(() => localStorage.removeItem('cheque-diary-popped'));
+  await page.evaluate(() => {
+    const key = 'cheque-diary-practice'; // the made-up diary, which stands in for the database
+    const d = JSON.parse(localStorage.getItem(key) ?? '{}') as { prefs: object };
+    localStorage.setItem(key, JSON.stringify({ ...d, prefs: { ...d.prefs, popped: [] } }));
+  });
   await page.reload();
   await pop.locator('.popgo').tap();
   await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();

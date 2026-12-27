@@ -4,7 +4,7 @@ Every cheque that is not cashed yet is an event at 8 AM on its date, in a separa
 
 ## How it works
 
-1. The diary calls the script when it opens, when it comes to the front (at most once a minute), when the signal returns, and after a save has reached the database.
+1. The diary calls the script when it opens, when it comes to the front (at most once a minute), when the signal returns, and after a save has reached the database. If it fails while the diary is open, it tries again by itself after 30 seconds, then waits twice as long each time, up to 5 minutes.
 2. It sends only the signed-in person's Firebase pass, which lasts an hour. The script reads the open cheques and dealers with that pass, so `firestore.rules` decides who may use it.
 3. The script makes the calendar match: adds, changes and removes only events carrying its own mark. Any doubtful answer stops it before the calendar is touched.
 4. The first time another approved person opens the diary, the calendar is shared with them, to look at only.

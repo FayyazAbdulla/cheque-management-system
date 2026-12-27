@@ -92,7 +92,6 @@ test('first use, two phones, no signal, refused save, stranger, sign out', async
     await dad.goto('/');
   });
   await test.step('settings and read notifications follow the person to another phone', async () => {
-    await expect.poll(async () => (await db.doc('people/dad').get()).data()).toMatchObject({ theme: 'light', soundButtons: true, soundResults: true, seen: [] });
     await dad.goto('/?s=settings');
     await dad.getByRole('button', { name: 'Dark', exact: true }).tap();
     await dad.getByRole('switch', { name: 'Button taps' }).tap();
@@ -108,6 +107,8 @@ test('first use, two phones, no signal, refused save, stranger, sign out', async
     const other = await phone(browser, OWNER);
     await expect(other.getByRole('button', { name: 'Notifications 0' })).toBeVisible();
     await expect(other.locator('html')).toHaveAttribute('data-theme', 'dark');
+    // Nothing of his is in local storage: both phones have it from the database.
+    for (const p of [dad, other]) expect(await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('cheque-diary')))).toEqual([]);
     await other.waitForTimeout(2200);
     await expect(other.locator('.pop')).toHaveCount(0);
     await other.context().close();
@@ -121,6 +122,11 @@ test('first use, two phones, no signal, refused save, stranger, sign out', async
     expect((await db.collection('notifications').get()).size).toBeGreaterThan(0);
     expect((await db.doc('notifications/tomorrow:000101:2026-12-26').get()).data()?.createdBy).toBe('dad');
     await second.locator('.pop').getByRole('button', { name: 'Close' }).tap();
+    await expect.poll(async () => (await db.doc('people/second').get()).data()?.popped).toEqual(['tomorrow:000101:2026-12-26']);
+    await second.reload();
+    await expect(second.getByRole('button', { name: 'Notifications 1' })).toBeVisible();
+    await second.waitForTimeout(2200);
+    await expect(second.locator('.pop')).toHaveCount(0); // once is enough
   });
   await test.step('the second phone sees it, and a tick with no signal arrives later', async () => {
     await expect(second.getByTestId('left')).toHaveText('Rs 1,950,000');

@@ -76,7 +76,7 @@ From top to bottom:
 With no budget the top shows the total given this month and a "Set budget" button.
 
 ### Settings
-Opened from Profile. Light (default) or dark, and the sound switches. Kept on that phone.
+Opened from Profile. Light (default) or dark, the sound switches and the morning email. Kept in the database for each person, never in local storage. Until they arrive the opening screen is light.
 
 ### Mark paid (`03-confirm-paid`, `04-paid-done`)
 - Tap 1 on "Paid?" opens a sheet within 200ms showing dealer, amount, number and date.

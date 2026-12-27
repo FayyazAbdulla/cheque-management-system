@@ -11,7 +11,7 @@ export interface Dealer { id: string; name: string; creditDays: number; lastAmou
 /** `savedAt` is in milliseconds. */
 export interface Canteen extends CanteenData { savedAt: number }
 /** One person's own choices, kept with their account. A missing one was never chosen. `seen`: notifications already opened. */
-export interface Prefs { theme?: 'light' | 'dark'; soundButtons?: boolean; soundResults?: boolean; emails?: boolean; seen?: string[] }
+export interface Prefs { theme?: 'light' | 'dark'; soundButtons?: boolean; soundResults?: boolean; emails?: boolean; /** Notifications opened. */ seen?: string[]; /** Notifications that have popped up. */ popped?: string[] }
 /** A notification as it was announced. It has no amount, because amounts are always worked out. */
 export interface SavedNotice extends Pick<Notice, 'id' | 'kind' | 'chequeId' | 'month' | 'days'> { createdAt: number }
 export interface DiaryData {

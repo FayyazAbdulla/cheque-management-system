@@ -5,15 +5,14 @@ import {
   addDays, addMonths, bankNeed, checkNewCheque, daysBetween, formatLakhs, formatRs, isBankClosed, leadCheque, levelOf, matchesSearch, monthOf, monthSummary,
   nextBankDay, notices, overview, stateOf, usesBudget, weekday, type Notice,
 } from '@/domain/cheques';
-import { popped, seen } from '@/data/seen';
 import type { DiaryCheque, Person } from '@/data/types';
 import { t } from '@/i18n/en';
 import { go, keepDraft, readDraft, useDiary, type Draft, type Screen } from './diary';
 import { byDate, HOLIDAYS, holidaysKnown, look, monthName, savedText, shortDate, tiny } from './format';
 import { CanteenSummary } from './canteen';
 import { Gauge, Slips } from './parts';
-import { play, setSound, soundOn, type SoundGroup } from './sound';
-import { setTheme, theme, type Theme } from './theme';
+import { play, setSound, type SoundGroup } from './sound';
+import type { Theme } from './theme';
 
 const sum = (l: DiaryCheque[]) => l.reduce((n, c) => n + c.amountCents, 0);
 const dayLabel = (d: string, total: number) =>
@@ -79,7 +78,7 @@ function Glance() {
 }
 
 export function Home() {
-  const { cheques, budgets, hasBudget, today, month, store, dealerName, openSheet, person, canteen } = useDiary();
+  const { cheques, budgets, hasBudget, today, month, store, dealerName, openSheet, person, canteen, prefs } = useDiary();
   const { waiting, coming } = useLists();
   const s = monthSummary(cheques, budgets, month, 0);
   const need = bankNeed(cheques, today);
@@ -93,7 +92,7 @@ export function Home() {
   const week = Array.from({ length: 7 }, (_, i) => addDays(today, i))
     .map((d) => ({ d, total: sum(cheques.filter((c) => c.status === 'given' && c.chequeDate === d)) }));
   const top = Math.max(1, ...week.map((x) => x.total));
-  const opened = seen.use();
+  const opened = prefs?.seen ?? [];
   const alerts = notices(cheques, budgets, today).filter((n) => !opened.includes(n.id)).length;
   return (
     <div className="scr">
@@ -414,15 +413,16 @@ const POP_AFTER = 1500;
 const POP_FOR = 8000;
 /** Saves what is new for both accounts, and shows it once at the top. It never covers a sheet or a cheque being typed. */
 export function NewsPop({ screen }: { screen: Screen }) {
-  const { cheques, budgets, today, prefs, news, store, sheet, toast, dealerName } = useDiary();
-  const opened = seen.use();
+  const { cheques, budgets, today, prefs, news, store, sheet, toast, dealerName, savePrefs } = useDiary();
+  const opened = prefs?.seen ?? [];
   const [pop, setPop] = useState<string[]>([]);
   const tried = useRef(new Set<string>());
+  const shown = useRef<string[]>([]);
   const list = useMemo(() => notices(cheques, budgets, today), [cheques, budgets, today]);
   const quiet = screen === 'add' || screen === 'alerts' || sheet !== null || toast !== null;
   useEffect(() => {
     if (!prefs || !news) return;
-    // A short wait, so that what the phone remembers is replaced by what the database says before anything is announced.
+    // A short wait, so that the database's newest answer is in before anything is announced.
     const timer = setTimeout(() => {
       for (const n of list) {
         if (tried.current.has(n.id) || news.some((x) => x.id === n.id)) continue;
@@ -430,13 +430,15 @@ export function NewsPop({ screen }: { screen: Screen }) {
         store.saveNotice(n).catch(() => {}); // the other phone was first
       }
       if (quiet) return;
-      const before = [...seen.now(), ...popped.now()];
+      const before = [...(prefs.seen ?? []), ...(prefs.popped ?? []), ...shown.current];
       const fresh = list.filter((n) => !before.includes(n.id)).map((n) => n.id);
-      popped.set(list.map((n) => n.id));
-      if (fresh.length) setPop(fresh);
+      if (!fresh.length) return;
+      setPop(fresh);
+      shown.current = [...shown.current, ...fresh]; // even if the save below is refused, once is enough
+      savePrefs({ popped: list.map((n) => n.id) }, true); // only the current ones, so the list never grows
     }, POP_AFTER);
     return () => clearTimeout(timer);
-  }, [list, news, prefs, quiet, store]);
+  }, [list, news, prefs, quiet, savePrefs, store]);
   useEffect(() => {
     if (!pop.length) return;
     const timer = setTimeout(() => setPop([]), POP_FOR);
@@ -477,16 +479,16 @@ function Earlier({ current }: { current: string[] }) {
   );
 }
 export function Alerts() {
-  const { cheques, budgets, today, savePrefs } = useDiary();
+  const { cheques, budgets, today, prefs, savePrefs } = useDiary();
   const list = notices(cheques, budgets, today);
   // What was new when he opened the page stays marked "New" until he leaves it.
-  const [before] = useState(seen.now);
+  const [before] = useState(() => prefs?.seen ?? []);
+  const saved = useRef(before.join('|'));
   const ids = list.map((n) => n.id).join('|');
   useEffect(() => {
-    const now = ids.split('|').filter(Boolean);
-    if (now.join('|') === seen.now().join('|')) return;
-    seen.set(now);
-    savePrefs({ seen: now }, true);
+    if (ids === saved.current) return;
+    saved.current = ids;
+    savePrefs({ seen: ids.split('|').filter(Boolean) }, true);
   }, [ids, savePrefs]);
   const need = bankNeed(cheques, today);
   return (
@@ -549,14 +551,14 @@ function Switch({ on, icon: Icon, label, onChange }: { on: boolean; icon: typeof
 }
 export function Settings() {
   const { calendar, updateCalendar, prefs, savePrefs, person } = useDiary();
-  const look = prefs?.theme ?? theme();
-  const choose = (x: Theme) => { setTheme(x); savePrefs({ theme: x }); };
-  const buttons = prefs?.soundButtons ?? soundOn('buttons');
-  const results = prefs?.soundResults ?? soundOn('results');
+  const look = prefs?.theme ?? 'light';
+  const choose = (x: Theme) => savePrefs({ theme: x });
+  const buttons = prefs?.soundButtons ?? true;
+  const results = prefs?.soundResults ?? true;
   const emails = prefs?.emails ?? true;
   // Turning one on plays it, so he hears what he chose.
   const sound = (group: SoundGroup, on: boolean) => {
-    setSound(group, on);
+    setSound(group, on); // now, so the sound below plays
     savePrefs(group === 'buttons' ? { soundButtons: on } : { soundResults: on });
     if (on) play(group === 'buttons' ? 'tap' : 'submitted');
   };

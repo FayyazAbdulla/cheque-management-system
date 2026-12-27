@@ -4,11 +4,10 @@ import { useSearchParams } from 'next/navigation';
 import { addMonths, fillBudgets, formatRs, monthOf, todayInColombo, type Budgets, type Status } from '@/domain/cheques';
 import { calendarRunner, type CalendarStatus } from '@/data/calendar-runner';
 import { SAMPLE_TODAY } from '@/data/sample';
-import { seen } from '@/data/seen';
 import type { Dealer, DiaryCheque, DiaryData, Canteen, Person, Prefs, SavedNotice, Store } from '@/data/types';
 import { t } from '@/i18n/en';
-import { play, setSound, soundOn } from './sound';
-import { setTheme, theme } from './theme';
+import { play, setSound } from './sound';
+import { applyTheme } from './theme';
 
 export type Screen = 'home' | 'add' | 'cheques' | 'calendar' | 'months' | 'dealer' | 'alerts' | 'profile' | 'settings' | 'canteen';
 export type SheetState =
@@ -37,7 +36,7 @@ interface Diary {
   calendar: CalendarStatus; updateCalendar(): void;
   /** Null until the database has answered. */
   prefs: Prefs | null; news: SavedNotice[] | null;
-  /** Keeps a choice with the account. This phone has it already. `quiet`: not something he chose, so say nothing if refused. */
+  /** Keeps a choice in the database. The screen changes at once, and back again if it is refused. `quiet`: not something he chose, so say nothing if refused. */
   savePrefs(p: Prefs, quiet?: boolean): void;
 }
 /** What was typed, kept for "Try again" when the server refuses a cheque. */
@@ -112,18 +111,12 @@ export function DiaryProvider({ store, person, leave, waiting, failed, children 
       () => { if (!quiet) { play('bad'); showToast({ title: t.notSaved, sub: t.notSavedWhy, bad: true }); } },
     );
   }, [runner, store]);
-  // The account's choices win over this phone's. What the account does not have yet is taken from this phone.
-  const prefs = data?.prefs ?? null;
+  const prefs = data?.prefs;
   useEffect(() => {
-    if (!prefs) return;
-    if (prefs.theme && prefs.theme !== theme()) setTheme(prefs.theme);
-    if (prefs.soundButtons !== undefined) setSound('buttons', prefs.soundButtons);
-    if (prefs.soundResults !== undefined) setSound('results', prefs.soundResults);
-    if (prefs.seen) seen.set(prefs.seen);
-    if (!prefs.theme || prefs.soundButtons === undefined || prefs.soundResults === undefined || !prefs.seen) {
-      savePrefs({ theme: prefs.theme ?? theme(), soundButtons: prefs.soundButtons ?? soundOn('buttons'), soundResults: prefs.soundResults ?? soundOn('results'), seen: prefs.seen ?? seen.now() }, true);
-    }
-  }, [prefs, savePrefs]);
+    applyTheme(prefs?.theme ?? 'light');
+    setSound('buttons', prefs?.soundButtons ?? true);
+    setSound('results', prefs?.soundResults ?? true);
+  }, [prefs]);
 
   const value = useMemo<Diary | null>(() => {
     if (!data) return null;
