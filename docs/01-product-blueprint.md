@@ -22,7 +22,7 @@ He gives cheques to wholesale dealers without knowing how much of the month's bu
 | Give a cheque over budget without knowing | Never | The warning shows before Save |
 | A stranger with the link sees data | Never | Rules tests |
 
-Adding a new amount cannot honestly be done in 2 to 3 seconds, because the digits still have to be typed. Everything around the digits is filled in for him: cheque number, usual credit days, last amount.
+Adding a new amount cannot honestly be done in 2 to 3 seconds, because the digits still have to be typed. He copies the cheque number and date from the paper; the dealer's last amount is one tap.
 
 ## The cheque's life
 
@@ -55,8 +55,8 @@ Example: a cheque dated 26 December is deposited on 30 December. From the 27th i
 **Added after thinking it through**
 - **Money to keep in the bank:** waiting cheques plus the next 7 days. "Budget left" and "cash needed now" are different numbers, and mixing them up is how the struggle starts.
 - **Bank closed days:** 26 December 2026 is a Saturday, so that cheque cannot be cashed before Monday the 28th. Weekends, Poya days and bank holidays are marked.
-- **Automatic next cheque number**, and the same number can never be saved twice.
-- **Usual credit days and last amount** remembered for each dealer.
+- **Cheque number typed every time**, never guessed, and the same number can never be saved twice.
+- **Last amount** remembered for each dealer.
 - **Six-month limit:** a cheque older than six months moves out of "waiting" and is shown as expired.
 - **Who changed it:** each cheque keeps who last updated it.
 - **Works with weak signal:** a tick shows at once and syncs later.

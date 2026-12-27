@@ -86,3 +86,34 @@ test('budgets, dealers and settings', async () => {
   await assertSucceeds(setDoc(doc(dad, 'settings', 'app'), { defaultBudgetCents: 200_000_000, language: 'en' }));
   await assertFails(setDoc(doc(dad, 'other', 'x'), { a: 1 }));
 });
+test('each person keeps their own settings, and nobody else can see or change them', async () => {
+  const second = env.authenticatedContext('second', { email: SECOND, email_verified: true }).firestore();
+  const at = (db, id = 'dad') => doc(db, 'people', id);
+  const mine = (over = {}) => ({ theme: 'dark', soundButtons: true, soundResults: false, emails: true, seen: ['today:004510:2026-12-26'], updatedAt: serverTimestamp(), ...over });
+  await assertSucceeds(getDoc(at(dad))); // before the first save
+  await assertSucceeds(setDoc(at(dad), mine()));
+  await assertSucceeds(setDoc(at(dad), { emails: false, updatedAt: serverTimestamp() }, { merge: true }));
+  await assertSucceeds(getDoc(at(dad)));
+  for (const db of [second, stranger, unverified, nobody]) {
+    await assertFails(getDoc(at(db)));
+    await assertFails(setDoc(at(db), mine()));
+  }
+  await assertFails(getDocs(collection(dad, 'people')));
+  await assertFails(setDoc(at(stranger, 'stranger'), mine()));
+  for (const bad of [{ theme: 'pink' }, { emails: 'yes' }, { soundButtons: 1 }, { seen: 'x' }, { seen: Array(1001).fill('x') }, { admin: true }, { updatedAt: 1 }]) await assertFails(setDoc(at(dad), mine(bad)));
+  await assertFails(deleteDoc(at(dad)));
+});
+test('saved notifications: both accounts share them, and they are never changed or removed', async () => {
+  const second = env.authenticatedContext('second', { email: SECOND, email_verified: true }).firestore();
+  const at = (db, id = 'today:004510:2026-12-26') => doc(db, 'notifications', id);
+  const news = (over = {}) => ({ kind: 'today', chequeId: '004510', month: '2026-12', days: 0, createdAt: serverTimestamp(), createdBy: 'dad', ...over });
+  await assertSucceeds(setDoc(at(dad), news()));
+  await assertSucceeds(getDocs(collection(second, 'notifications')));
+  await assertSucceeds(setDoc(at(second, 'no-budget:2026-12'), news({ kind: 'no-budget', chequeId: null, createdBy: 'second' })));
+  await assertFails(setDoc(at(second), news({ createdBy: 'second' }))); // already there
+  await assertFails(deleteDoc(at(dad)));
+  await assertFails(getDocs(collection(stranger, 'notifications')));
+  await assertFails(setDoc(at(stranger, 'today:1:2026-12-26'), news({ chequeId: '1', createdBy: 'stranger' })));
+  for (const bad of [{ kind: 'advert' }, { chequeId: 'abc' }, { month: 'december' }, { days: -1 }, { amountCents: 5 }, { createdBy: 'second' }, { createdAt: 1 }]) await assertFails(setDoc(at(dad, 'today:7:2026-12-26'), news(bad)));
+  await assertFails(setDoc(at(dad, 'tomorrow:004510:2026-12-26'), news())); // the name must say the same kind
+});

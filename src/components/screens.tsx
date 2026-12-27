@@ -1,16 +1,19 @@
 'use client';
-import { Banknote, Bell, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Delete, Landmark, LogOut, Pencil, Plus, RotateCcw, Search, TicketCheck, TriangleAlert, Wallet, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Ban, Banknote, Bell, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Delete, Landmark, LogOut, Mail, Moon, MousePointerClick, Pencil, Plus, RotateCcw, Search, Settings as Gear, Sun, TicketCheck, TriangleAlert, Volume2, Wallet, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  addDays, addMonths, bankNeed, checkNewCheque, daysBetween, formatLakhs, formatRs, isBankClosed, matchesSearch, monthOf, monthSummary,
-  nextBankDay, stateOf, suggestChequeNo, usesBudget, weekday,
+  addDays, addMonths, bankNeed, checkNewCheque, daysBetween, formatLakhs, formatRs, isBankClosed, leadCheque, levelOf, matchesSearch, monthOf, monthSummary,
+  nextBankDay, notices, overview, stateOf, usesBudget, weekday, type Notice,
 } from '@/domain/cheques';
+import { popped, seen } from '@/data/seen';
 import type { DiaryCheque, Person } from '@/data/types';
 import { t } from '@/i18n/en';
-import { go, keepDraft, readDraft, useDiary, type Draft } from './diary';
-import { byDate, HOLIDAYS, holidaysKnown, look, monthName, shortDate, tiny } from './format';
+import { go, keepDraft, readDraft, useDiary, type Draft, type Screen } from './diary';
+import { byDate, HOLIDAYS, holidaysKnown, look, monthName, savedText, shortDate, tiny } from './format';
 import { CanteenSummary } from './canteen';
-import { DateChip, Gauge, Slips } from './parts';
+import { Gauge, Slips } from './parts';
+import { play, setSound, soundOn, type SoundGroup } from './sound';
+import { setTheme, theme, type Theme } from './theme';
 
 const sum = (l: DiaryCheque[]) => l.reduce((n, c) => n + c.amountCents, 0);
 const dayLabel = (d: string, total: number) =>
@@ -39,9 +42,45 @@ function Face({ person, large }: { person: Person; large?: boolean }) {
 }
 
 // ---------- Home ----------
+/** Totals and the last months. They never depend on a budget. */
+function Glance() {
+  const { cheques, month, today } = useDiary();
+  const o = overview(cheques, month, today);
+  const six = Array.from({ length: 6 }, (_, i) => monthSummary(cheques, {}, addMonths(month, i - 3), 0));
+  const top = Math.max(1, ...six.map((x) => x.given));
+  const openMonth = (m: string) => go('calendar', { d: m === month ? today : `${m}-01` });
+  const change = o.changePct === null ? t.nothingThen : o.changePct === 0 ? t.sameAsNow : t.changed(o.changePct);
+  if (!cheques.length) return null;
+  return (
+    <section className="sec" aria-label={t.glance}>
+      <h2>{t.glance}</h2>
+      <div className="flows">
+        <button className="flow coming" onClick={() => openMonth(month)}><small>{t.givenIn(monthName(month))}</small><b>{formatRs(o.given)}</b><span>{t.nCheques(o.count)}</span></button>
+        <button className="flow paid" onClick={() => openMonth(month)}><small>{t.paidSoFar}</small><b>{formatRs(o.paid)}</b><span>{t.nCheques(o.paidCount)}</span></button>
+        <button className="flow soon" onClick={() => go('cheques')}><small>{t.stillOpen}</small><b>{formatRs(o.open)}</b><span>{t.nCheques(o.openCount)}, {t.allMonths}</span></button>
+        <button className="flow off" onClick={() => openMonth(addMonths(month, -1))}><small>{t.givenIn(monthName(addMonths(month, -1)))}</small><b>{formatRs(o.lastGiven)}</b><span>{change}</span></button>
+      </div>
+      <div className="six" role="group" aria-label={t.sixMonths}>
+        {six.map((m) => (
+          <button key={m.month} className={m.month === month ? 'now' : ''} onClick={() => openMonth(m.month)}
+            aria-label={`${monthName(m.month)}: ${formatRs(m.given)}. ${t.paid} ${formatRs(m.paid)}. ${t.toPay} ${formatRs(m.unpaid)}`}>
+            <u>{m.given ? tiny(m.given) : '0'}</u>
+            <span className="stack">
+              {m.unpaid > 0 && <i className="g2" style={{ height: `${(m.unpaid / top) * 96}%` }} />}
+              {m.paid > 0 && <i className="g1" style={{ height: `${(m.paid / top) * 96}%` }} />}
+            </span>
+            {monthName(m.month).slice(0, 3)}
+          </button>
+        ))}
+      </div>
+      <div className="legend under"><span><i className="g1" />{t.paid}</span><span><i className="g2" />{t.toPay}</span></div>
+    </section>
+  );
+}
+
 export function Home() {
   const { cheques, budgets, hasBudget, today, month, store, dealerName, openSheet, person, canteen } = useDiary();
-  const { waiting, coming, expired } = useLists();
+  const { waiting, coming } = useLists();
   const s = monthSummary(cheques, budgets, month, 0);
   const need = bankNeed(cheques, today);
   const next = coming[0];
@@ -54,7 +93,8 @@ export function Home() {
   const week = Array.from({ length: 7 }, (_, i) => addDays(today, i))
     .map((d) => ({ d, total: sum(cheques.filter((c) => c.status === 'given' && c.chequeDate === d)) }));
   const top = Math.max(1, ...week.map((x) => x.total));
-  const alerts = waiting.length + expired.length;
+  const opened = seen.use();
+  const alerts = notices(cheques, budgets, today).filter((n) => !opened.includes(n.id)).length;
   return (
     <div className="scr">
       <header className="top">
@@ -75,8 +115,15 @@ export function Home() {
             <span className="end">{t.budget}<b>{formatLakhs(s.budget)}</b></span>
           </div>
         </> : <>
-          <p className="say first">{t.noBudget}</p>
-          <button className="go" onClick={() => openSheet({ kind: 'budget', month })}><Wallet aria-hidden />{t.setBudget(monthName(month))}</button>
+          <p className="say">{t.givenIn(monthName(month))}</p>
+          <p className="big" data-testid="given">{formatRs(s.given)}</p>
+          {/* With no budget the whole bar is what was given, so nothing can be "over". */}
+          <Gauge s={{ ...s, over: 0 }} />
+          <div className="keys">
+            <span><i className="g1" />{t.paid}<b>{formatLakhs(s.paid)}</b></span>
+            <span className="end"><i className="g2" />{t.toPay}<b>{formatLakhs(s.unpaid)}</b></span>
+          </div>
+          <button className="go2 with-icon" onClick={() => openSheet({ kind: 'budget', month })}><Wallet aria-hidden />{t.setBudget(monthName(month))}</button>
         </>}
       </header>
       <button className={`tick ${waiting.length ? '' : 'calm'}`} aria-label={`${t.alerts}. ${items.map((x) => x.words).join('. ')}`} onClick={() => go('alerts')}>
@@ -98,6 +145,7 @@ export function Home() {
         </div>
         <p className="note"><Landmark aria-hidden />{t.striped}</p>
       </section>
+      <Glance />
       <section className="sec">
         <h2>{t.comingUp}</h2>
         {cheques.length ? <Slips list={coming.slice(0, 5)} empty={t.nothingComing} />
@@ -123,98 +171,90 @@ function ChequeForm({ old }: { old?: DiaryCheque }) {
   const { cheques, dealers, budgets, hasBudget, today, store, send, showToast, openSheet, dealerName } = useDiary();
   const [kept] = useState<Draft | null>(() => (old ? null : readDraft()));
   useEffect(() => keepDraft(null), []);
+  // A new cheque starts empty: he copies the number and the date from the paper.
+  const [no, setNo] = useState(old?.chequeNo ?? kept?.chequeNo ?? '');
   const [dealerId, setDealerId] = useState<string | null>(old?.dealerId ?? kept?.dealerId ?? null);
+  const [date, setDate] = useState(old?.chequeDate ?? kept?.chequeDate ?? '');
   const [amount, setAmount] = useState(old?.amountCents ?? kept?.amountCents ?? 0);
-  const [date, setDate] = useState(old?.chequeDate ?? kept?.chequeDate ?? addDays(today, 15));
-  const [ownDate, setOwnDate] = useState(!!old || !!kept);
-  const suggested = suggestChequeNo(cheques);
-  const [typedNo, setTypedNo] = useState<string | null>(kept?.chequeNo ?? null);
-  const [editNo, setEditNo] = useState(false);
-  const no = old?.chequeNo ?? typedNo ?? suggested;
 
-  const uses = new Map<string, number>();
-  cheques.forEach((c) => uses.set(c.dealerId, (uses.get(c.dealerId) ?? 0) + 1));
-  const shown = dealers.filter((d) => !d.hidden || d.id === dealerId)
-    .sort((a, b) => (uses.get(b.id) ?? 0) - (uses.get(a.id) ?? 0) || a.name.localeCompare(b.name));
   const dealer = dealers.find((d) => d.id === dealerId);
   const others = old ? cheques.filter((c) => c.id !== old.id) : cheques;
   const twin = old ? undefined : cheques.find((c) => c.chequeNo === no);
-  const check = checkNewCheque(others, budgets, 0, amount, date, HOLIDAYS);
-  const month = monthOf(date);
+  // Until a date is chosen the line shows this month as it stands.
+  const check = checkNewCheque(others, budgets, 0, date ? amount : 0, date || today);
+  const month = monthName(date || today);
   const over = hasBudget && check.level === 'over';
-  const open = nextBankDay(date, HOLIDAYS);
-  const quick = [0, 7, 15, 30, 45].map((n) => ({ n, d: addDays(today, n) }));
+  const open = date && nextBankDay(date, HOLIDAYS);
 
-  const pickDealer = (id: string, days: number) => { setDealerId(id); if (!ownDate) setDate(addDays(today, days)); };
-  const dates = useRef<HTMLDivElement>(null);
-  const pickDate = (d: string) => {
-    setDate(d); setOwnDate(true);
-    // A date of his own is shown first in the row, so bring the row back to its start.
-    if (!quick.some((x) => x.d === d)) dates.current?.scrollTo({ left: 0 });
-  };
   const press = (k: string) => {
     const now = amount ? String(Math.floor(amount / 100)) : '';
     const n = k === 'del' ? now.slice(0, -1) : now + k;
     if (n.length <= 9) setAmount(Number(n) * 100);
   };
+  const missing = !no ? t.enterNo : twin ? t.duplicate(no) : !date ? t.chooseDate : !dealer ? t.chooseDealer : !amount ? t.enterAmount : null;
   const save = () => {
-    if (!dealer || !amount || !no || twin) return;
+    if (!dealer || missing) return;
     const input = { chequeNo: no, dealerId: dealer.id, dealerName: dealer.name, amountCents: amount, chequeDate: date };
     const again = () => { showToast(null); keepDraft(input); go('add'); };
     if (old) send(store.editCheque(input)); else send(store.addCheque(input, dealer), again);
+    openSheet(null);
     go('home', {}, true);
+    play(old ? 'done' : 'submitted');
     const s = check.after;
     showToast({
-      title: t.saved(no), sub: hasBudget ? `${monthName(month)}: ${s.over ? t.over(formatRs(s.over)) : t.left(formatRs(s.left))}` : dealer.name,
+      title: t.saved(no), sub: hasBudget ? `${month}: ${s.over ? t.over(formatRs(s.over)) : t.left(formatRs(s.left))}` : dealer.name,
       action: { label: t.change, run: () => { showToast(null); go('add', { id: no }); } },
     });
   };
-  const missing = !no ? t.enterNo : !dealer ? t.chooseDealer : !amount ? t.enterAmount : twin ? t.duplicate(no) : null;
+  const ask = () => {
+    if (!dealer || missing) return;
+    openSheet({
+      kind: 'confirm', editing: !!old, warning: over ? t.monthOver(month, formatRs(check.after.over)) : null, onYes: save,
+      cheque: { id: no, chequeNo: no, dealerId: dealer.id, dealerName: dealer.name, amountCents: amount, chequeDate: date, status: 'given', createdAt: 0 },
+    });
+  };
 
   return (
     <div className="scr add">
       <div className="row">
         <button className="ib" aria-label={t.close} onClick={() => go('home', {}, true)}><X aria-hidden /></button>
-        <h1>{old ? t.editCheque(old.chequeNo) : t.newCheque}</h1><span className="sp" />
-        {!old && (editNo || !no
-          ? <input className="noinput" autoFocus={editNo} inputMode="numeric" maxLength={12} aria-label={t.chequeNumber} placeholder={t.no} value={typedNo ?? suggested}
-              onChange={(e) => { setTypedNo(e.target.value.replace(/\D/g, '')); setEditNo(true); }} onBlur={() => setEditNo(false)} />
-          : <button className="meta nobtn" aria-label={`${t.chequeNumber} ${no}, ${t.change}`} onClick={() => setEditNo(true)}>{t.no} <b>{no}</b><Pencil aria-hidden /></button>)}
+        <h1>{old ? t.editCheque(old.chequeNo) : t.newCheque}</h1>
       </div>
       {twin && <div className="live late row" role="alert"><span className="sp">{t.duplicate(no)}</span><button className="inline" onClick={() => openSheet({ kind: 'cheque', id: twin.id })}>{t.open}</button></div>}
       {hasBudget ? (
         <div className={`live ${over ? 'late over' : check.level === 'near' ? 'soon' : 'paid'}`} role="status">
           <div className="l1">{over ? <TriangleAlert aria-hidden /> : check.level === 'near' ? <Clock aria-hidden /> : <Check aria-hidden />}
-            <span>{over ? t.monthOver(monthName(month), formatRs(check.after.over)) : t.leftAfter(monthName(month), formatRs(check.after.left))}</span></div>
-          {over ? check.suggestedDate && (
-            <button className="fix" onClick={() => pickDate(check.suggestedDate ?? date)}><CalendarDays aria-hidden />
-              <span>{t.useInstead(shortDate(check.suggestedDate), monthName(check.suggestedDate), formatLakhs(check.suggestedLeft))}</span></button>
-          ) : <Gauge s={check.after} />}
+            <span>{over ? t.monthOver(month, formatRs(check.after.over)) : date && amount ? t.leftAfter(month, formatRs(check.after.left)) : `${month}: ${t.left(formatRs(check.after.left))}`}</span></div>
+          {!over && <Gauge s={check.after} />}
         </div>
       ) : <button className="live soon l1" onClick={() => openSheet({ kind: 'budget', month: monthOf(today) })}><Wallet aria-hidden />{t.setBudget(monthName(today))}</button>}
-      <div className="chips dl" role="group" aria-label={t.dealer}>
-        <button className="chip" onClick={() => openSheet({ kind: 'dealer', onSaved: (d) => pickDealer(d.id, d.creditDays) })}><Plus aria-hidden />{t.newShort}</button>
-        {shown.map((d) => <button key={d.id} className={`chip ${d.id === dealerId ? 'on' : ''}`} aria-pressed={d.id === dealerId} onClick={() => pickDealer(d.id, d.creditDays)}>{d.name}</button>)}
-        {old && !dealer && <span className="chip on">{dealerName(old)}</span>}
+      <div className="pair">
+        {old ? <div className="box"><small>{t.chequeNumber}</small><b>{old.chequeNo}</b></div> : (
+          <label className={`box ${twin ? 'wrong' : ''}`}><small>{t.chequeNumber}</small>
+            <input inputMode="numeric" autoComplete="off" enterKeyHint="done" maxLength={12} required aria-label={t.chequeNumber} placeholder={t.typeIt} value={no}
+              onChange={(e) => setNo(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+          </label>
+        )}
+        <button className="box" onClick={() => openSheet({ kind: 'pick-date', date, onPick: setDate })}>
+          <small>{t.chequeDate}</small><b className={date ? '' : 'blank'}>{date ? `${t.days[weekday(date)]} ${shortDate(date)}` : t.choose}</b><CalendarDays aria-hidden />
+        </button>
       </div>
+      <button className="box" onClick={() => openSheet({ kind: 'pick-dealer', dealerId, onPick: setDealerId })}>
+        <small>{t.dealer}</small><b className={dealerId ? '' : 'blank'}>{dealer?.name ?? (old && dealerId === old.dealerId ? dealerName(old) : t.choose)}</b><ChevronDown aria-hidden />
+      </button>
       <div className="amt">
         <div><small>{amount ? formatLakhs(amount) : t.amount}</small><b data-testid="amount">{formatRs(amount)}</b></div>
         {dealer && dealer.lastAmountCents > 0 && dealer.lastAmountCents !== amount &&
           <button className="usual" onClick={() => setAmount(dealer.lastAmountCents)}>{t.lastTime}<br />{formatRs(dealer.lastAmountCents)}</button>}
       </div>
-      <div className="chips" ref={dates} role="group" aria-label={t.chequeDate}>
-        {!quick.some((x) => x.d === date) && <span className="chip on"><span>{shortDate(date)}<small>{t.days[weekday(date)]}</small></span></span>}
-        {quick.map(({ n, d }) => <button key={n} className={`chip ${d === date ? 'on' : ''}`} aria-pressed={d === date} onClick={() => pickDate(d)}><span>{shortDate(d)}<small>{n ? t.nDays(n) : t.today}</small></span></button>)}
-        <DateChip value={date} label={t.pickDate} onPick={pickDate}><CalendarDays aria-hidden />{t.pick}</DateChip>
-      </div>
-      {open !== date && <div className="meta"><Landmark aria-hidden /><span>{t.bankClosed(shortDate(date))} <b>{t.days[weekday(open)]} {shortDate(open)}</b></span></div>}
+      {date && open !== date && <div className="meta"><Landmark aria-hidden /><span>{t.bankClosed(shortDate(date))} <b>{t.days[weekday(open)]} {shortDate(open)}</b></span></div>}
       <div className="sp" />
       <div className="pad">
         {['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0', 'del'].map((k) => (
           <button key={k} aria-label={k === 'del' ? t.del : undefined} onClick={() => press(k)}>{k === 'del' ? <Delete aria-hidden /> : k}</button>
         ))}
       </div>
-      <button className="go" disabled={!!missing} onClick={save}>{missing ?? (over ? t.saveAnyway : old ? t.saveChanges : t.save)}</button>
+      <button className="go" disabled={!!missing} onClick={ask}>{missing ?? (over ? t.saveAnyway : old ? t.saveChanges : t.save)}</button>
     </div>
   );
 }
@@ -224,11 +264,11 @@ type Filter = 'waiting' | 'coming' | 'paid' | 'all';
 export function Cheques() {
   const { dealerName, loadOlder } = useDiary();
   const lists = useLists();
-  const [picked, setPicked] = useState<Filter>('waiting');
+  const [picked, setPicked] = useState<Filter>('all');
   const [q, setQ] = useState('');
   const filter = q.trim() ? 'all' : picked;
   const rows = lists[filter].filter((c) => matchesSearch(c, dealerName(c), q));
-  const tabs: [Filter, string][] = [['waiting', t.fWaiting], ['coming', t.fComing], ['paid', t.fPaid], ['all', t.fAll]];
+  const tabs: [Filter, string][] = [['all', t.fAll], ['waiting', t.fWaiting], ['coming', t.fComing], ['paid', t.fPaid]];
   return (
     <div className="scr">
       <header className="ph"><h1>{t.cheques}</h1>
@@ -263,7 +303,7 @@ export function Calendar({ day }: { day: string | null }) {
           <button className="ib" aria-label={t.nextMonth} onClick={() => turn(1)}><ChevronRight aria-hidden /></button>
         </div>
         <button className="calsum" onClick={() => openSheet({ kind: 'budget', month: m })}>
-          {t.given(formatRs(s.given))}{hasBudget && `, ${s.over ? t.over(formatRs(s.over)) : t.left(formatRs(s.left))}`}<Wallet aria-label={t.changeBudget} />
+          {t.given(formatRs(s.given))}{hasBudget && <span className={{ over: 'late', near: 'soon', ok: 'paid' }[levelOf(s)]}>{s.over ? t.over(formatRs(s.over)) : t.left(formatRs(s.left))}</span>}<Wallet aria-label={t.changeBudget} />
         </button>
       </header>
       <div className="sec calsec">
@@ -272,15 +312,17 @@ export function Calendar({ day }: { day: string | null }) {
           {Array.from({ length: weekday(`${m}-01`) }, (_, i) => <span key={`x${i}`} />)}
           {days.map((d) => {
             const on = cheques.filter((c) => c.chequeDate === d && usesBudget(c));
-            const lead = on.find((c) => c.status === 'given') ?? on[0];
+            const lead = leadCheque(on, today);
+            const tone = lead && look(lead, today).tone;
             return (
-              <button key={d} aria-label={dayLabel(d, sum(on))} aria-pressed={d === chosen} onClick={() => show(d)}
-                className={`cd ${lead ? `has ${look(lead, today).tone}` : ''} ${isBankClosed(d, HOLIDAYS) ? 'shut' : ''} ${d === chosen ? 'sel' : ''}`}>
+              <button key={d} aria-label={dayLabel(d, sum(on)) + (tone ? `, ${t.tones[tone]}` : '')} aria-pressed={d === chosen} onClick={() => show(d)}
+                className={`cd ${tone ? `has ${tone}` : ''} ${isBankClosed(d, HOLIDAYS) ? 'shut' : ''} ${d === chosen ? 'sel' : ''}`}>
                 {+d.slice(8)}{lead && <u>{tiny(sum(on))}</u>}
               </button>
             );
           })}
         </div>
+        <div className="legend under">{(['late', 'soon', 'coming', 'paid'] as const).map((x) => <span key={x} className={x}><i />{t.tones[x]}</span>)}</div>
         {!holidaysKnown(m.slice(0, 4)) && <p className="note"><Landmark aria-hidden />{t.noHolidays(m.slice(0, 4))}</p>}
         <h2 className="after">{t.days[weekday(chosen)]} {shortDate(chosen)}</h2>
         <Slips list={cheques.filter((c) => c.chequeDate === chosen).sort(byDate)} empty={holiday ? t.closedFor(holiday) : t.noneToday} />
@@ -291,7 +333,7 @@ export function Calendar({ day }: { day: string | null }) {
 
 // ---------- Months ----------
 export function Months() {
-  const { cheques, budgets, month, from, dealers, loadOlder } = useDiary();
+  const { cheques, budgets, hasBudget, month, from, dealers, loadOlder } = useDiary();
   const used = cheques.filter((c) => usesBudget(c) && monthOf(c.chequeDate) >= from).map((c) => monthOf(c.chequeDate)).sort();
   const list: ReturnType<typeof monthSummary>[] = [];
   if (used.length) {
@@ -306,13 +348,13 @@ export function Months() {
   const openMonth = (m: string) => go('calendar', { d: cheques.filter((c) => monthOf(c.chequeDate) === m).sort(byDate)[0]?.chequeDate ?? `${m}-01` });
   return (
     <div className="scr">
-      <header className="ph"><h1>{t.monthsTab}</h1><p>{t.monthsHint}</p></header>
+      <header className="ph"><h1>{t.monthsTab}</h1><p>{hasBudget ? t.monthsHint : t.noBudget}</p></header>
       <div className="sec">
         {list.map((s) => (
-          <button key={s.month} className={`mrow ${s.over ? 'late' : s.month === month ? 'soon' : s.month > month ? 'coming' : 'paid'}`} onClick={() => openMonth(s.month)}>
-            <span className="row"><b>{monthName(s.month)}{s.month.slice(0, 4) !== month.slice(0, 4) && ` ${s.month.slice(0, 4)}`}</b><em>{s.over ? t.over(formatRs(s.over)) : t.left(formatRs(s.left))}</em></span>
-            <span className="mb"><i style={{ width: `${(s.given / top) * 100}%` }} /><s style={{ left: `calc(${(s.budget / top) * 100}% - 3px)` }} /></span>
-            <small>{t.gave(formatLakhs(s.given), formatLakhs(s.budget))}</small>
+          <button key={s.month} className={`mrow ${hasBudget && s.over ? 'late' : s.month === month ? 'soon' : s.month > month ? 'coming' : 'paid'}`} onClick={() => openMonth(s.month)}>
+            <span className="row"><b>{monthName(s.month)}{s.month.slice(0, 4) !== month.slice(0, 4) && ` ${s.month.slice(0, 4)}`}</b><em>{!hasBudget ? formatRs(s.given) : s.over ? t.over(formatRs(s.over)) : t.left(formatRs(s.left))}</em></span>
+            <span className="mb"><i style={{ width: `${(s.given / top) * 100}%` }} />{hasBudget && <s style={{ left: `calc(${(s.budget / top) * 100}% - 3px)` }} />}</span>
+            <small>{hasBudget ? t.gave(formatLakhs(s.given), formatLakhs(s.budget)) : t.gaveOnly(formatLakhs(s.given))}</small>
           </button>
         ))}
         {!list.length && <div className="empty">{t.noMonths}</div>}
@@ -339,7 +381,7 @@ export function DealerPage({ id }: { id: string | null }) {
           {d && <button className="ib" aria-label={t.editDealer} onClick={() => openSheet({ kind: 'dealer', dealer: d })}><Pencil aria-hidden /></button>}
         </div>
         <p className="say">{t.stillOpen}</p><p className="big mid-big">{formatRs(sum(open))}</p>
-        {d && <p>{t.dealerLine(open.length, list.length, d.creditDays)}</p>}
+        {d && <p>{t.dealerLine(open.length, list.length)}</p>}
       </header>
       <div className="sec"><Slips list={list} empty={t.noCheques} />{loadOlder && <button className="go2" onClick={loadOlder}>{t.older}</button>}</div>
     </div>
@@ -347,22 +389,119 @@ export function DealerPage({ id }: { id: string | null }) {
 }
 
 // ---------- Alerts ----------
+const NEWS = {
+  over: ['late', TriangleAlert], waiting: ['late', Clock], today: ['soon', CalendarDays], tomorrow: ['soon', CalendarDays], expired: ['off', Ban],
+  near: ['soon', Wallet], soon: ['soon', CalendarDays], 'no-budget': ['coming', Wallet],
+} as const;
+function News({ n, fresh }: { n: Notice; fresh: boolean }) {
+  const { cheques, dealerName, openSheet, showToast } = useDiary();
+  const c = n.chequeId ? cheques.find((x) => x.id === n.chequeId) : undefined;
+  const [tone, Icon] = NEWS[n.kind];
+  const open = () => openSheet(c ? { kind: 'cheque', id: c.id } : { kind: 'budget', month: n.month });
+  return (
+    <article className={`chq news ${tone}`}>
+      <div className="stub"><Icon aria-hidden /></div>
+      <button className="cb" onClick={open}>
+        <b>{c ? dealerName(c) : t.monthBudget(monthName(n.month))}{fresh && <span className="fresh">{t.fresh}</span>}</b>
+        {n.amountCents > 0 && <strong>{formatRs(n.amountCents)}</strong>}
+        <span className="why">{t.news[n.kind](n.days, c ? shortDate(c.chequeDate) : '')}</span>
+      </button>
+      {c && <button className="tk" aria-label={t.markPaidLabel(c.chequeNo)} onClick={() => { showToast(null); openSheet({ kind: 'paid', id: c.id }); }}><span>{t.paidQ}</span></button>}
+    </article>
+  );
+}
+const POP_AFTER = 1500;
+const POP_FOR = 8000;
+/** Saves what is new for both accounts, and shows it once at the top. It never covers a sheet or a cheque being typed. */
+export function NewsPop({ screen }: { screen: Screen }) {
+  const { cheques, budgets, today, prefs, news, store, sheet, toast, dealerName } = useDiary();
+  const opened = seen.use();
+  const [pop, setPop] = useState<string[]>([]);
+  const tried = useRef(new Set<string>());
+  const list = useMemo(() => notices(cheques, budgets, today), [cheques, budgets, today]);
+  const quiet = screen === 'add' || screen === 'alerts' || sheet !== null || toast !== null;
+  useEffect(() => {
+    if (!prefs || !news) return;
+    // A short wait, so that what the phone remembers is replaced by what the database says before anything is announced.
+    const timer = setTimeout(() => {
+      for (const n of list) {
+        if (tried.current.has(n.id) || news.some((x) => x.id === n.id)) continue;
+        tried.current.add(n.id);
+        store.saveNotice(n).catch(() => {}); // the other phone was first
+      }
+      if (quiet) return;
+      const before = [...seen.now(), ...popped.now()];
+      const fresh = list.filter((n) => !before.includes(n.id)).map((n) => n.id);
+      popped.set(list.map((n) => n.id));
+      if (fresh.length) setPop(fresh);
+    }, POP_AFTER);
+    return () => clearTimeout(timer);
+  }, [list, news, prefs, quiet, store]);
+  useEffect(() => {
+    if (!pop.length) return;
+    const timer = setTimeout(() => setPop([]), POP_FOR);
+    return () => clearTimeout(timer);
+  }, [pop]);
+  const show = list.filter((n) => pop.includes(n.id) && !opened.includes(n.id));
+  const n = show[0];
+  if (!n || quiet) return null;
+  const c = n.chequeId ? cheques.find((x) => x.id === n.chequeId) : undefined;
+  const who = c ? dealerName(c) : t.monthBudget(monthName(n.month));
+  const words = t.news[n.kind](n.days, c ? shortDate(c.chequeDate) : '');
+  return (
+    <div className="pop" role="status">
+      <button className="popgo" onClick={() => { setPop([]); go('alerts'); }}>
+        <Bell aria-hidden />
+        <span><b>{show.length > 1 ? t.newNews(show.length) : [who, n.amountCents ? formatRs(n.amountCents) : ''].filter(Boolean).join(', ')}</b>{show.length > 1 ? `${who}: ${words}` : words}</span>
+      </button>
+      <button className="ib" aria-label={t.close} onClick={() => setPop([])}><X aria-hidden /></button>
+    </div>
+  );
+}
+/** What was announced before and is over now, for example because the cheque was paid. */
+function Earlier({ current }: { current: string[] }) {
+  const { news, cheques, dealerName, openSheet } = useDiary();
+  const old = (news ?? []).filter((n) => !current.includes(n.id)).slice(0, 20);
+  if (!old.length) return null;
+  return (
+    <>
+      <h2 className="after">{t.earlier}</h2>
+      <div className="panel">{old.map((n) => {
+        const c = n.chequeId ? cheques.find((x) => x.id === n.chequeId) : undefined;
+        const who = c ? `${dealerName(c)}, ${formatRs(c.amountCents)}` : n.chequeId ? t.chequeNo(n.chequeId) : t.monthBudget(monthName(n.month));
+        const words = <span className="two"><b>{who}</b>{t.newsThen[n.kind](n.days)}</span>;
+        const when = <em>{savedText(n.createdAt)}</em>;
+        return c ? <button key={n.id} className="line" onClick={() => openSheet({ kind: 'cheque', id: c.id })}>{words}{when}</button> : <div key={n.id} className="line">{words}{when}</div>;
+      })}</div>
+    </>
+  );
+}
 export function Alerts() {
-  const { cheques, today } = useDiary();
-  const { waiting, expired } = useLists();
-  const n = bankNeed(cheques, today);
+  const { cheques, budgets, today, savePrefs } = useDiary();
+  const list = notices(cheques, budgets, today);
+  // What was new when he opened the page stays marked "New" until he leaves it.
+  const [before] = useState(seen.now);
+  const ids = list.map((n) => n.id).join('|');
+  useEffect(() => {
+    const now = ids.split('|').filter(Boolean);
+    if (now.join('|') === seen.now().join('|')) return;
+    seen.set(now);
+    savePrefs({ seen: now }, true);
+  }, [ids, savePrefs]);
+  const need = bankNeed(cheques, today);
   return (
     <div className="scr">
       <header className="ph"><div className="row"><button className="ib" aria-label={t.back} onClick={() => go('home')}><ChevronLeft aria-hidden /></button><h1>{t.alerts}</h1></div></header>
       <div className="sec">
-        <h2>{t.waitingTitle}</h2><Slips list={waiting} empty={t.nothingWaiting} />
-        {expired.length > 0 && <><h2 className="after">{t.expiredTitle}</h2><p className="hint">{t.expiredHint}</p><Slips list={expired} empty="" /></>}
+        {list.map((n) => <News key={n.id} n={n} fresh={!before.includes(n.id)} />)}
+        {!list.length && <div className="empty">{t.noNews}</div>}
         <h2 className="after"><Banknote aria-hidden />{t.keepTitle}</h2>
         <div className="mrow soon">
-          <span className="row"><b>{t.waitingCheques}</b><em>{formatRs(n.late)}</em></span>
-          <span className="row"><b>{t.next7}</b><em>{formatRs(n.upcoming)}</em></span>
-          <span className="row totalrow"><b>{t.total}</b><em>{formatRs(n.total)}</em></span>
+          <span className="row"><b>{t.waitingCheques}</b><em>{formatRs(need.late)}</em></span>
+          <span className="row"><b>{t.next7}</b><em>{formatRs(need.upcoming)}</em></span>
+          <span className="row totalrow"><b>{t.total}</b><em>{formatRs(need.total)}</em></span>
         </div>
+        <Earlier current={list.map((n) => n.id)} />
       </div>
     </div>
   );
@@ -392,12 +531,62 @@ export function Profile() {
         <div className="panel">
           <button className="line" onClick={() => openSheet({ kind: 'budget', month })}><Wallet aria-hidden />{t.thisMonth(monthName(month))}<em>{hasBudget ? formatLakhs(budgets[month] ?? 0) : t.notSet}</em><ChevronRight aria-hidden /></button>
           <button className="line" onClick={() => go('cheques')}><TicketCheck aria-hidden />{t.chequesGiven}<em>{count}</em><ChevronRight aria-hidden /></button>
+          <button className="line" onClick={() => go('settings')}><Gear aria-hidden />{t.settings}<em /><ChevronRight aria-hidden /></button>
         </div>
         <h2 className="after">{t.dealersTitle}<button className="inline end-btn" onClick={() => openSheet({ kind: 'dealer' })}><Plus aria-hidden />{t.newShort}</button></h2>
         {list.length ? <div className="panel">{list.map((d) => (
-          <button key={d.id} className="line" onClick={() => go('dealer', { id: d.id })}>{d.name}<em>{d.hidden ? t.hiddenTag : t.nDays(d.creditDays)}</em><ChevronRight aria-hidden /></button>
+          <button key={d.id} className="line" onClick={() => go('dealer', { id: d.id })}>{d.name}<em>{d.hidden && t.hiddenTag}</em><ChevronRight aria-hidden /></button>
         ))}</div> : <div className="empty">{t.noDealers}</div>}
         <div className="panel leave"><button className="line red" disabled={leaving} onClick={out}>{store.practice ? <RotateCcw aria-hidden /> : <LogOut aria-hidden />}{store.practice ? t.practiceReset : t.signOut}</button></div>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Settings ----------
+function Switch({ on, icon: Icon, label, onChange }: { on: boolean; icon: typeof Volume2; label: string; onChange: (on: boolean) => void }) {
+  return <button className="line" role="switch" aria-checked={on} onClick={() => onChange(!on)}><Icon aria-hidden />{label}<em>{on ? t.on : t.off}</em></button>;
+}
+export function Settings() {
+  const { calendar, updateCalendar, prefs, savePrefs, person } = useDiary();
+  const look = prefs?.theme ?? theme();
+  const choose = (x: Theme) => { setTheme(x); savePrefs({ theme: x }); };
+  const buttons = prefs?.soundButtons ?? soundOn('buttons');
+  const results = prefs?.soundResults ?? soundOn('results');
+  const emails = prefs?.emails ?? true;
+  // Turning one on plays it, so he hears what he chose.
+  const sound = (group: SoundGroup, on: boolean) => {
+    setSound(group, on);
+    savePrefs(group === 'buttons' ? { soundButtons: on } : { soundResults: on });
+    if (on) play(group === 'buttons' ? 'tap' : 'submitted');
+  };
+  return (
+    <div className="scr">
+      <header className="ph"><div className="row"><button className="ib" aria-label={t.back} onClick={() => go('profile')}><ChevronLeft aria-hidden /></button><h1>{t.settings}</h1></div></header>
+      <div className="sec">
+        <h2>{t.colours}</h2>
+        <div className="seg" role="group" aria-label={t.colours}>
+          <button className={`chip ${look === 'light' ? 'on' : ''}`} aria-pressed={look === 'light'} onClick={() => choose('light')}><Sun aria-hidden />{t.light}</button>
+          <button className={`chip ${look === 'dark' ? 'on' : ''}`} aria-pressed={look === 'dark'} onClick={() => choose('dark')}><Moon aria-hidden />{t.dark}</button>
+        </div>
+        <h2 className="after">{t.sounds}</h2>
+        <div className="panel">
+          <Switch on={buttons} icon={MousePointerClick} label={t.soundButtons} onChange={(on) => sound('buttons', on)} />
+          <Switch on={results} icon={Volume2} label={t.soundResults} onChange={(on) => sound('results', on)} />
+        </div>
+        <p className="hint">{t.settingsHint}</p>
+        <h2>{t.gcal}</h2>
+        <div className="panel" role="status">
+          <div className={`line ${calendar.state === 'bad' ? 'red' : ''}`}>
+            {calendar.state === 'bad' ? <TriangleAlert aria-hidden /> : <CalendarDays aria-hidden />}
+            {{ off: t.gcalOff, busy: t.gcalBusy, ok: t.gcalOk(savedText(calendar.at)), bad: t.gcalBad }[calendar.state]}
+          </div>
+        </div>
+        {calendar.state !== 'off' && <><p className="hint">{t.gcalHint}</p><button className="go2 with-icon" disabled={calendar.state === 'busy'} onClick={updateCalendar}><RotateCcw aria-hidden />{t.gcalNow}</button>
+          <h2 className="after">{t.emails}</h2>
+          <div className="panel"><Switch on={emails} icon={Mail} label={t.morningEmail} onChange={(on) => savePrefs({ emails: on })} /></div>
+          <p className="hint">{t.emailHint(person.email)}</p>
+        </>}
       </div>
     </div>
   );

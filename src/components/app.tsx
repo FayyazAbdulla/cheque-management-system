@@ -7,8 +7,10 @@ import { t } from '@/i18n/en';
 import { DiaryProvider, useRoute } from './diary';
 import { CanteenPage } from './canteen';
 import { BottomBar, ToastBar } from './parts';
-import { AddCheque, Alerts, Calendar, Cheques, DealerPage, Home, Months, Profile } from './screens';
+import { AddCheque, Alerts, Calendar, Cheques, DealerPage, Home, Months, NewsPop, Profile, Settings } from './screens';
 import { Sheets } from './sheets';
+import { tapSounds } from './sound';
+import { applyTheme, theme } from './theme';
 
 const watchSignal = (cb: () => void) => {
   window.addEventListener('online', cb);
@@ -72,7 +74,8 @@ function Screens() {
       {!online && <div className="offline" role="status">{t.noSignal}</div>}
       <main className="stagein">
         {screen === 'add' ? <AddCheque editId={id} /> : screen === 'cheques' ? <Cheques /> : screen === 'calendar' ? <Calendar day={day} />
-          : screen === 'months' ? <Months /> : screen === 'dealer' ? <DealerPage key={id} id={id} /> : screen === 'alerts' ? <Alerts /> : screen === 'profile' ? <Profile /> : screen === 'canteen' ? <CanteenPage /> : <Home />}
+          : screen === 'months' ? <Months /> : screen === 'dealer' ? <DealerPage key={id} id={id} /> : screen === 'alerts' ? <Alerts /> : screen === 'profile' ? <Profile /> : screen === 'settings' ? <Settings /> : screen === 'canteen' ? <CanteenPage /> : <Home />}
+        <NewsPop screen={screen} />
         <ToastBar />
       </main>
       {screen !== 'add' && <BottomBar screen={screen} />}
@@ -81,13 +84,19 @@ function Screens() {
   );
 }
 
-const Waiting = () => <Cover><p className="small" role="status">{t.opening}</p></Cover>;
+/* From Uiverse.io by mrpumps31232 - https://uiverse.io/mrpumps31232/strange-dragonfly-94
+   MIT License, Copyright (c) mrpumps31232 */
+const LoadingWave = () => <div className="loading-wave" aria-hidden>{[0, 1, 2, 3].map((n) => <div key={n} className="loading-bar" />)}</div>;
+
+const Waiting = () => <Cover><LoadingWave /><p className="small" role="status">{t.opening}</p></Cover>;
 const Failed = () => <Cover><p className="signbad" role="alert">{t.cannotOpen}</p><button className="go" onClick={() => location.reload()}>{t.tryAgain}</button></Cover>;
 
 export function App() {
   const [backend, setBackend] = useState<Backend | null>(null);
   const [access, setAccess] = useState<Access>({ state: 'loading' });
   const [failed, setFailed] = useState(false);
+  useEffect(tapSounds, []);
+  useEffect(() => applyTheme(theme()), []);
   useEffect(() => {
     let stop = () => {};
     let gone = false;

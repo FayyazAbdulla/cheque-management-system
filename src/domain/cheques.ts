@@ -90,25 +90,13 @@ export function monthSummary(cs: Cheque[], budgets: Budgets, month: string, defa
 export type BudgetLevel = 'ok' | 'near' | 'over';
 export const levelOf = (s: MonthSummary): BudgetLevel => (s.over > 0 ? 'over' : s.usedPct >= 80 ? 'near' : 'ok');
 
-export interface NewChequeCheck { after: MonthSummary; level: BudgetLevel; suggestedDate: string | null; suggestedLeft: number }
+export interface NewChequeCheck { after: MonthSummary; level: BudgetLevel }
 
-/** Live check while typing. Over budget warns and offers another month; it never blocks saving. */
-export function checkNewCheque(
-  cs: Cheque[], budgets: Budgets, defaultBudget: number, amountCents: number, chequeDate: string, holidays: Record<string, string>,
-): NewChequeCheck {
+/** Live check while typing. Over budget warns; it never blocks saving. */
+export function checkNewCheque(cs: Cheque[], budgets: Budgets, defaultBudget: number, amountCents: number, chequeDate: string): NewChequeCheck {
   const draft: Cheque = { id: '_', chequeNo: '', dealerId: '', amountCents, chequeDate, status: 'given' };
   const after = monthSummary([...cs, draft], budgets, monthOf(chequeDate), defaultBudget);
-  const level = levelOf(after);
-  if (level === 'over') {
-    for (let i = 1; i <= 3; i++) {
-      const m = addMonths(monthOf(chequeDate), i);
-      const s = monthSummary(cs, budgets, m, defaultBudget);
-      if (s.left >= amountCents) {
-        return { after, level, suggestedDate: nextBankDay(`${m}-01`, holidays), suggestedLeft: s.left };
-      }
-    }
-  }
-  return { after, level, suggestedDate: null, suggestedLeft: 0 };
+  return { after, level: levelOf(after) };
 }
 
 /** Money to keep in the bank: every uncashed cheque already due, plus the next `days` days counting today. */
@@ -118,11 +106,6 @@ export function bankNeed(cs: Cheque[], today: string, days = 7): { late: number;
   const late = sum(open.filter((c) => c.chequeDate < today));
   const upcoming = sum(open.filter((c) => c.chequeDate >= today && c.chequeDate <= end));
   return { late, upcoming, total: late + upcoming };
-}
-
-/** Next number in the cheque book, keeping leading zeros. */
-export function nextChequeNo(last: string): string {
-  return String(Number(last) + 1).padStart(last.length, '0');
 }
 
 export function formatRs(cents: number): string {
@@ -164,12 +147,60 @@ export function matchesSearch(c: Cheque, dealerName: string, query: string): boo
     || (/^[\d.]+$/.test(digits) && (c.chequeNo.includes(digits) || String(c.amountCents / 100).includes(digits)));
 }
 
-/** Follows on from the cheque written most recently, so a new cheque book carries on by itself. */
-export function suggestChequeNo(cs: { chequeNo: string; createdAt: number }[]): string {
-  const last = [...cs].sort((a, b) => b.createdAt - a.createdAt || Number(b.chequeNo) - Number(a.chequeNo))[0];
-  if (!last) return '';
-  const used = new Set(cs.map((c) => c.chequeNo));
-  let no = nextChequeNo(last.chequeNo);
-  while (used.has(no)) no = nextChequeNo(no);
-  return no;
+export interface Overview {
+  given: number; count: number; paid: number; paidCount: number;
+  /** Every cheque the bank can still cash, whatever its month. */
+  open: number; openCount: number;
+  lastGiven: number; /** Against last month. Null when last month had nothing. */ changePct: number | null;
+}
+/** The dashboard's totals. They do not need a budget. */
+export function overview(cs: Cheque[], month: string, today: string): Overview {
+  const mine = cs.filter((c) => usesBudget(c) && monthOf(c.chequeDate) === month);
+  const cashed = mine.filter((c) => c.status === 'paid');
+  const open = cs.filter((c) => c.status === 'given' && stateOf(c, today) !== 'expired');
+  const given = sum(mine);
+  const lastGiven = monthSummary(cs, {}, addMonths(month, -1), 0).given;
+  return {
+    given, count: mine.length, paid: sum(cashed), paidCount: cashed.length, open: sum(open), openCount: open.length,
+    lastGiven, changePct: lastGiven ? Math.round(((given - lastGiven) / lastGiven) * 100) : null,
+  };
+}
+
+export type NoticeKind = 'over' | 'waiting' | 'today' | 'tomorrow' | 'expired' | 'near' | 'soon' | 'no-budget';
+/** `days`: how long it has waited, or how many days are left. */
+export interface Notice { id: string; kind: NoticeKind; chequeId: string | null; month: string; amountCents: number; days: number }
+const URGENT: NoticeKind[] = ['over', 'waiting', 'today', 'tomorrow', 'expired', 'near', 'soon', 'no-budget'];
+
+/**
+ * What he should know now, most urgent first. Worked out every time, never stored.
+ * The id changes when the news changes, so a cheque is announced again on its day, and once a week while it waits.
+ */
+export function notices(cs: Cheque[], budgets: Budgets, today: string): Notice[] {
+  const now = monthOf(today);
+  const out: Notice[] = [];
+  for (const c of cs) {
+    if (c.status !== 'given') continue;
+    const state = stateOf(c, today);
+    const left = daysBetween(today, c.chequeDate);
+    const kind: NoticeKind | null = state === 'soon' ? (left === 1 ? 'tomorrow' : 'soon') : state === 'waiting' || state === 'today' || state === 'expired' ? state : null;
+    if (!kind) continue;
+    const week = kind === 'waiting' ? `:${Math.floor(-left / 7)}` : '';
+    out.push({ id: `${kind}:${c.id}:${c.chequeDate}${week}`, kind, chequeId: c.id, month: monthOf(c.chequeDate), amountCents: c.amountCents, days: Math.abs(left) });
+  }
+  if (!Object.keys(budgets).length) out.push({ id: `no-budget:${now}`, kind: 'no-budget', chequeId: null, month: now, amountCents: 0, days: 0 });
+  else {
+    for (const m of new Set(cs.filter(usesBudget).map((c) => monthOf(c.chequeDate)).filter((x) => x >= now))) {
+      const s = monthSummary(cs, budgets, m, 0);
+      const level = levelOf(s);
+      if (level !== 'ok') out.push({ id: `${level}:${m}`, kind: level, chequeId: null, month: m, amountCents: level === 'over' ? s.over : s.left, days: 0 });
+    }
+  }
+  return out.sort((a, b) => URGENT.indexOf(a.kind) - URGENT.indexOf(b.kind)
+    || (a.kind === 'waiting' || a.kind === 'expired' ? b.days - a.days : a.days - b.days) || a.id.localeCompare(b.id));
+}
+
+/** One colour for a day with several cheques: the one that needs him most. */
+export function leadCheque<T extends Cheque>(day: T[], today: string): T | undefined {
+  const order: State[] = ['waiting', 'today', 'soon', 'expired', 'coming', 'paid'];
+  return [...day].sort((a, b) => order.indexOf(stateOf(a, today)) - order.indexOf(stateOf(b, today)))[0];
 }

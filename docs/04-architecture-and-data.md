@@ -86,6 +86,10 @@ With no Firebase project in `.env.local` the app runs in **practice mode** (`src
 
 **`budgets/{YYYY-MM}`**: `budgetCents`, `updatedAt`, `updatedBy`
 
+**`people/{user id}`**: one person's own choices: `theme`, `soundButtons`, `soundResults`, `emails`, `seen` (notifications opened), `updatedAt`. Only that person can read it. The phone keeps a copy so the first paint and the bell are right with no signal; the account wins.
+
+**`notifications/{kind:cheque:date}`**: what was announced: `kind`, `chequeId`, `month`, `days`, `createdAt`, `createdBy`. Shared, made once by whichever phone is first, never changed. No amounts, because those are always worked out from the cheques. What needs attention now still comes from `notices` in the domain, not from here.
+
 **`settings/app`**: reserved for later. The app does not use it yet
 
 **`canteen/analytics`**: `owed`, `notPaid`, `people` (number, name, department, balance, and the canteen's own Paid mark for this month), `entries` (every credit and payment of the last day), `depts` (name, people, owed), `days` (last 14), `months` (last year and this year), `years`, `updatedAt`, `updatedBy`. Whole rupees.

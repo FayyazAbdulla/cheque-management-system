@@ -80,6 +80,34 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Each person's own choices, and which notifications they have opened. Nobody else reads them, not even the other account.
+    match /people/{uid} {
+      function mine() { return isAllowed() && request.auth.uid == uid; }
+      function flag(name) { return request.resource.data.get(name, true) is bool; }
+      allow get: if mine();
+      allow create, update: if mine()
+        && request.resource.data.keys().hasOnly(['theme', 'soundButtons', 'soundResults', 'emails', 'seen', 'updatedAt'])
+        && request.resource.data.get('theme', 'light') in ['light', 'dark']
+        && flag('soundButtons') && flag('soundResults') && flag('emails')
+        && request.resource.data.get('seen', []) is list && request.resource.data.get('seen', []).size() <= 1000
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // What the diary announced, and when. No amounts: those are always worked out from the cheques.
+    match /notifications/{id} {
+      allow read: if isAllowed();
+      allow create: if isAllowed()
+        && request.resource.data.keys().hasOnly(['kind', 'chequeId', 'month', 'days', 'createdAt', 'createdBy'])
+        && request.resource.data.kind in ['over', 'waiting', 'today', 'tomorrow', 'expired', 'near', 'soon', 'no-budget']
+        && id.matches(request.resource.data.kind + ':[0-9:-]{1,40}')
+        && (request.resource.data.chequeId == null || request.resource.data.chequeId.matches('^[0-9]{1,12}$'))
+        && request.resource.data.month.matches('^20[0-9]{2}-(0[1-9]|1[0-2])$')
+        && request.resource.data.days is int && request.resource.data.days >= 0
+        && request.resource.data.createdAt == request.time && request.resource.data.createdBy == request.auth.uid;
+      allow update, delete: if false;
+    }
+
     match /settings/app {
       allow read: if isAllowed();
       allow create, update: if isAllowed()

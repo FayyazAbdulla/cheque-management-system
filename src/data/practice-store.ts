@@ -10,7 +10,7 @@ function read(): DiaryData {
   if (data) return data;
   try {
     const saved = localStorage.getItem(KEY);
-    if (saved) return (data = { canteen: null, ...(JSON.parse(saved) as Partial<DiaryData>) } as DiaryData);
+    if (saved) return (data = { canteen: null, prefs: {}, news: [], ...(JSON.parse(saved) as Partial<DiaryData>) } as DiaryData);
   } catch { /* private browsing: keep it in memory */ }
   return (data = sampleDiary());
 }
@@ -55,6 +55,15 @@ export const practiceStore: Store = {
   async setBudget(month, cents) {
     const d = read();
     write({ ...d, budgets: { ...d.budgets, [month]: cents } });
+  },
+  async savePrefs(p) {
+    const d = read();
+    write({ ...d, prefs: { ...d.prefs, ...p } });
+  },
+  async saveNotice({ id, kind, chequeId, month, days }) {
+    const d = read();
+    if (d.news?.some((n) => n.id === id)) throw new Error('duplicate');
+    write({ ...d, news: [{ id, kind, chequeId, month, days, createdAt: Date.now() }, ...(d.news ?? [])] });
   },
   async saveCanteen(data) { write({ ...read(), canteen: { ...data, savedAt: Date.now() } }); },
 };

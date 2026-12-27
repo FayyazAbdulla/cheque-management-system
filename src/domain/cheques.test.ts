@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addMonths, bankNeed, checkNewCheque, daysBetween, fillBudgets, formatLakhs, formatRs, isBankClosed, lastValidDay,
-  levelOf, matchesSearch, monthSummary, nextBankDay, nextChequeNo, stateOf, suggestChequeNo, todayInColombo, type Cheque, type Status,
+  leadCheque, levelOf, matchesSearch, monthSummary, nextBankDay, notices, overview, stateOf, todayInColombo, type Cheque, type Status,
 } from './cheques.ts';
 
 const HOL = { '2026-12-25': 'Christmas Day' };
@@ -44,21 +44,15 @@ test('returned and cancelled cheques give the budget back', () => {
 });
 
 test('exactly on budget is not over; one cent more is', () => {
-  assert.equal(checkNewCheque(BOOK, BUD, DEF, rs(335_000), '2026-12-29', HOL).level, 'near');
-  const r = checkNewCheque(BOOK, BUD, DEF, rs(335_000) + 1, '2026-12-29', HOL);
+  assert.equal(checkNewCheque(BOOK, BUD, DEF, rs(335_000), '2026-12-29').level, 'near');
+  const r = checkNewCheque(BOOK, BUD, DEF, rs(335_000) + 1, '2026-12-29');
   assert.equal(r.level, 'over');
   assert.equal(r.after.over, 1);
 });
 
-test('over budget offers the next month with room', () => {
-  const r = checkNewCheque(BOOK, BUD, DEF, rs(400_000), '2026-12-29', HOL);
+test('over budget says by how much', () => {
+  const r = checkNewCheque(BOOK, BUD, DEF, rs(400_000), '2026-12-29');
   assert.equal(r.after.over, rs(65_000));
-  assert.equal(r.suggestedDate, '2027-01-01');
-  assert.equal(r.suggestedLeft, rs(1_375_000));
-});
-
-test('no month has room: no suggestion', () => {
-  assert.equal(checkNewCheque(BOOK, BUD, DEF, rs(9_000_000), '2026-12-29', HOL).suggestedDate, null);
 });
 
 test('states around today', () => {
@@ -104,8 +98,6 @@ test('dates across month ends, leap years and time zones', () => {
 });
 
 test('numbers and formats', () => {
-  assert.equal(nextChequeNo('004509'), '004510');
-  assert.equal(nextChequeNo('004999'), '005000');
   assert.equal(formatRs(rs(2_000_000)), 'Rs 2,000,000');
   assert.equal(formatRs(12_345), 'Rs 123.45');
   assert.equal(formatLakhs(rs(185_000)), '1.85 lakhs');
@@ -129,10 +121,39 @@ test('search by dealer, number, and amount with or without commas', () => {
   for (const q of ['perera', '999', '186,000']) assert.equal(matchesSearch(x, 'Nimal Traders', q), false, q);
 });
 
-test('the next number follows the newest cheque, even in a lower-numbered book', () => {
-  const x = (chequeNo: string, createdAt: number) => ({ chequeNo, createdAt });
-  assert.equal(suggestChequeNo([]), '');
-  assert.equal(suggestChequeNo([x('004508', 1), x('004509', 2)]), '004510');
-  assert.equal(suggestChequeNo([x('900100', 1), x('000301', 5)]), '000302');
-  assert.equal(suggestChequeNo([x('000302', 1), x('000301', 5)]), '000303');
+test('dashboard totals work with no budget', () => {
+  const o = overview([
+    c('1', '2026-12-03', 200_000, 'paid'), c('2', '2026-12-28', 100_000), c('3', '2027-01-05', 50_000),
+    c('4', '2026-11-10', 400_000, 'paid'), c('5', '2026-12-05', 999_000, 'cancelled'), c('6', '2026-06-01', 70_000),
+  ], '2026-12', TODAY);
+  assert.deepEqual(o, {
+    given: rs(300_000), count: 2, paid: rs(200_000), paidCount: 1, open: rs(150_000), openCount: 2, lastGiven: rs(400_000), changePct: -25,
+  });
+  assert.equal(overview([], '2026-12', TODAY).changePct, null);
+});
+
+test('notifications: most urgent first, and announced again when the news changes', () => {
+  const list = [
+    c('soon', '2026-12-30', 1), c('late', '2026-12-18', 1), c('later', '2026-12-10', 1), c('today', TODAY, 1), c('tom', '2026-12-26', 1),
+    c('old', '2026-06-01', 1), c('far', '2027-01-20', 1), c('done', '2026-12-20', 1, 'paid'), c('off', '2026-12-26', 1, 'cancelled'),
+  ];
+  const n = notices(list, {}, TODAY);
+  assert.deepEqual(n.map((x) => x.chequeId ?? x.kind), ['later', 'late', 'today', 'tom', 'old', 'soon', 'no-budget']);
+  assert.equal(n[0]?.days, 15);
+  const id = (day: string, no: string) => notices(list, {}, day).find((x) => x.chequeId === no)?.id;
+  assert.notEqual(id(TODAY, 'tom'), id('2026-12-26', 'tom'));
+  assert.equal(id('2026-12-19', 'late'), id('2026-12-24', 'late'));
+  assert.notEqual(id('2026-12-24', 'late'), id('2026-12-25', 'late'));
+});
+
+test('notifications about the budget: near, over, and future months', () => {
+  const near = notices([c('a', '2026-12-31', 80)], { '2026-12': rs(100) }, '2026-12-01');
+  assert.deepEqual(near.map((x) => [x.kind, x.amountCents]), [['near', rs(20)]]);
+  const over = notices([c('a', '2027-02-20', 130), c('b', '2026-11-20', 500, 'paid')], { '2026-11': rs(100), '2027-02': rs(100) }, '2026-12-01');
+  assert.deepEqual(over.map((x) => [x.kind, x.month, x.amountCents]), [['over', '2027-02', rs(30)]]);
+});
+
+test('a mixed day takes the colour of the cheque that needs him most', () => {
+  assert.equal(leadCheque([c('p', '2026-12-18', 1, 'paid'), c('w', '2026-12-18', 1)], TODAY)?.id, 'w');
+  assert.equal(leadCheque([], TODAY), undefined);
 });

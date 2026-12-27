@@ -29,7 +29,7 @@ Only four statuses are stored: `given`, `paid`, `returned`, `cancelled`. Everyth
 
 **R6. Budget level.** Below 80% used is green, 80% to 100% is orange, above 100% is red. Exactly 100% is not over.
 
-**R7. Over budget never blocks.** Offer the first of the next three months that can hold the whole amount, dated on its first bank day. If none can, offer nothing.
+**R7. Over budget never blocks.** Say by how much, on the form and again before saving. No other date is offered.
 
 **R8. Money to keep in the bank** = every waiting cheque plus cheques dated in the 7 days starting today. This is not the same as the budget.
 
@@ -37,7 +37,7 @@ Only four statuses are stored: `given`, `paid`, `returned`, `cancelled`. Everyth
 
 **R10. Six months.** A cheque is usable through the same day number six months later, or the last day of that month if it is shorter. After that it is shown as expired. It still uses its month's budget until he cancels it.
 
-**R11. Cheque number.** Digits only, unique, leading zeros kept. The suggestion follows the cheque added most recently, skipping used numbers. When he starts a new book he types its first number once and the app carries on from there.
+**R11. Cheque number.** Digits only, unique, leading zeros kept. Required, and empty on every new cheque. The app never fills it in.
 
 **R12. Undo and reopening.** A status change can be undone for 8 seconds. A newly saved cheque offers Change instead, because cheques are never deleted. After that, details can move a cheque back to "not cashed".
 
@@ -57,7 +57,7 @@ December budget Rs 2,000,000.
 | **Keep in the bank** (waiting + next 7 days) | **830,000** |
 
 - He enters 400,000 for 29 December: over by **65,000**.
-- January holds 625,000 of 2,000,000, so 1,375,000 is free. The app offers 1 January.
+- January holds 625,000 of 2,000,000, so 1,375,000 is free.
 - He ticks the 185,000 cheque: left stays **335,000**.
 - The bank returns it instead: left becomes **520,000**.
 

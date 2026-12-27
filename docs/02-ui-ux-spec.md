@@ -70,7 +70,13 @@ From top to bottom:
 4. Moving ticker. Each waiting cheque, then money to keep in the bank, then the next cheque. Red when something is waiting, green when nothing is. Tapping it opens Alerts.
 5. **Waiting to be cashed**, oldest first.
 6. **Next 7 days**, starting today. Bar height shows amount. Striped days mean the bank is closed. Tap a day to open it in Calendar.
-7. **Coming up**, the next five.
+7. **Totals**, with or without a budget: given this month, paid, still to be cashed, last month, and six months as bars.
+8. **Coming up**, the next five.
+
+With no budget the top shows the total given this month and a "Set budget" button.
+
+### Settings
+Opened from Profile. Light (default) or dark, and the sound switches. Kept on that phone.
 
 ### Mark paid (`03-confirm-paid`, `04-paid-done`)
 - Tap 1 on "Paid?" opens a sheet within 200ms showing dealer, amount, number and date.
@@ -79,28 +85,28 @@ From top to bottom:
 - The big button sits in the same thumb area each time.
 
 ### New cheque (`05`, `06`, `07`)
-One screen, no steps, no iPhone keyboard.
-1. Next cheque number, filled in. Tap to change it.
-2. Live budget line for the month of the chosen date. It updates on every key.
-3. Dealer chips, most used first. Choosing one sets the usual credit days.
-4. Amount, with its value in lakhs above it. "Last time" fills in the previous amount.
-5. Date chips: today, 7, 15, 30, 45 days, or pick. A note appears if the bank is closed that day.
+One screen, no steps. Everything starts empty, and nothing is guessed. The pictures 05 to 07 show the older form.
+1. Live budget line for the month of the chosen date. It updates on every key.
+2. Cheque number, typed and required.
+3. Cheque date: opens a month calendar, one tap on a day. Closed bank days are striped. A note appears on the form if the bank is closed that day.
+4. Dealer: opens a list with a search, the four used most, then A to Z. A name that is not found can be added there.
+5. Amount, with its value in lakhs above it. "Last time" fills in the previous amount.
 6. Number pad with `000`.
-7. Save. The button says what is missing: "Choose a dealer", "Enter the amount".
+7. Save. The button says what is missing: "Choose a dealer", "Enter the amount". Then one question, "Save this cheque?", with the details to check.
 
-Over budget: the line turns red and flashes three times, then stays solid. It shows "December is over by Rs 65,000" and one button, "Use 1 Jan instead". Save becomes "Save anyway".
+Over budget: the line turns red and flashes three times, then stays solid. It shows "December is over by Rs 65,000". Save becomes "Save anyway".
 
 ### Cheques (`08`), Details (`09`)
-Chips with counts: Waiting, Coming, Paid, All. Search looks across all cheques. Tapping a cheque opens details: mark paid, all cheques to this dealer, edit, bank returned it, cancel. Returned and cancelled also offer Undo.
+Chips with counts: All (open first), Waiting, Coming, Paid. Search looks across all cheques. Tapping a cheque opens details: mark paid, all cheques to this dealer, edit, bank returned it, cancel. Returned and cancelled also offer Undo.
 
 ### Calendar (`10`), Months (`11`), Dealer (`12`)
-Calendar shows each day's total and the chosen day's cheques below. Months shows a bar per month with a black line at the budget. Dealer shows what is still open and the full history.
+Calendar shows each day's total and the chosen day's cheques below. The amount is red when waiting, yellow within 7 days, blue later, green when paid; a mixed day takes the most urgent. Months shows a bar per month with a black line at the budget. Dealer shows what is still open and the full history.
 
-### Alerts (`13`)
-Waiting cheques and money to keep in the bank. The green "Bank message matched" card in the picture belongs to phase 6. Leave it out before then.
+### Notifications (`13`, was Alerts)
+Made by the app from the cheques and budgets (`notices` in the domain), most urgent first: over budget, waiting, due today, due tomorrow, too old, 80% used, due within 7 days, no budget. The bell counts the ones this person has not opened, on any phone. New ones pop up once at the top for 8 seconds, never over a sheet or a cheque being typed; a tap opens this page. Ones that are over are listed under Earlier, the newest 20. A waiting cheque is announced again every week. Each cheque has its "Paid?" button. Then money to keep in the bank. The green "Bank message matched" card in the picture belongs to phase 6. Leave it out before then.
 
 ### Budget (`14`)
-Plus and minus one lakh, four quick amounts, and type an exact amount. Shows what is already given so the effect is clear before saving. For past months, open the same sheet from Months.
+Plus and minus one lakh, four quick amounts, and type an exact amount. A row of months on top: this month and the next eleven. Shows what is already given so the effect is clear before saving. For past months, open the same sheet from Months.
 
 ## Motion
 
@@ -113,6 +119,10 @@ Plus and minus one lakh, four quick amounts, and type an exact amount. Shows wha
 | PAID stamp | Lands, 220ms |
 
 With Reduce Motion on, all of it stops and the ticker becomes a still line.
+
+## Sound
+
+A short tick on every button, two rising notes when something is saved or paid, two low notes when a save is refused. A new cheque that goes in has its own four-note tune. Settings has two switches, button taps and results, kept with the person's account. The code is `src/components/sound.ts`.
 
 ## Wording
 

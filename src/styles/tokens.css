@@ -11,6 +11,23 @@
   --bar-paid: #34A853; --bar-to-pay: #FBBC04; --bar-over: #EA4335;
   /* chart pair, checked for colour blindness */
   --chart-credit: #1A73E8; --chart-paid: #34A853;
+  /* on: words on a coloured fill */
+  --on: #FFFFFF; --outer: #E8EAED; --stripe: #E3E5E8; --press: #D2E3FC; --blink: #8C1D18;
+  --loader: #3498DB;
+  color-scheme: light;
   --radius-slip: 12px; --radius-button: 14px; --radius-sheet: 26px;
   --touch: 44px;
+}
+/* Dark, chosen in Settings. Fills are lighter, so the words on them are dark. */
+:root[data-theme="dark"] {
+  --primary: #8AB4F8; --header: #202124; --text: #E8EAED; --mute: #BDC1C6; --toast: #3C4043;
+  --paper: #2D2E31; --ground: #202124; --line: #4A4D51; --yellow: #FDD663;
+  --waiting: #F28B82; --waiting-bg: #4A2624;
+  --soon: #FDD663; --soon-bg: #443A1B; --soon-fill: #FDD663;
+  --coming: #8AB4F8; --coming-bg: #2B3A55;
+  --paid: #81C995; --paid-bg: #23402D;
+  --off: #BDC1C6; --off-bg: #45484D;
+  --chart-credit: #669DF6; --chart-paid: #34A853;
+  --on: #202124; --outer: #17181A; --stripe: #3C4043; --press: #3E4C66; --blink: #EE675C;
+  color-scheme: dark;
 }

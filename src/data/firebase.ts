@@ -4,13 +4,14 @@ import {
   signInWithPopup, signInWithRedirect, signOut,
 } from 'firebase/auth';
 import {
-  clearIndexedDbPersistence, collection, connectFirestoreEmulator, doc, initializeFirestore, onSnapshot,
+  clearIndexedDbPersistence, collection, connectFirestoreEmulator, doc, initializeFirestore, limit, onSnapshot, orderBy,
   persistentLocalCache, persistentMultipleTabManager, query, serverTimestamp, setDoc, terminate, updateDoc,
   waitForPendingWrites, where, writeBatch, type DocumentData, type QuerySnapshot, type Timestamp,
 } from 'firebase/firestore';
 import { checkCanteen } from '@/domain/canteen';
 import type { Budgets, Status } from '@/domain/cheques';
-import type { Access, Canteen, Dealer, DiaryCheque, Store } from './types';
+import { popped, seen } from './seen';
+import type { Access, Canteen, Dealer, DiaryCheque, Prefs, SavedNotice, Store } from './types';
 
 const app = initializeApp({
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -71,6 +72,8 @@ export async function leave(): Promise<boolean> {
   ]);
   if (!sent) return false;
   await signOut(auth);
+  seen.set([]); // they hold cheque numbers
+  popped.set([]);
   try {
     await terminate(db);
     await clearIndexedDbPersistence(db);
@@ -98,7 +101,21 @@ const dealerDoc = (d: Dealer) => ({
   name: d.name, creditDays: d.creditDays, lastAmountCents: d.lastAmountCents, hidden: d.hidden, updatedAt: serverTimestamp(),
 });
 
+const CALENDAR = process.env.NEXT_PUBLIC_CALENDAR_SCRIPT_URL;
+/** Asks the owner's Google script to match the calendar to the cheques. It reads them itself, with this person's pass. */
+async function syncCalendar(url: string): Promise<void> {
+  // The script sees only what has reached the database, so let waiting changes go first.
+  await Promise.race([waitForPendingWrites(db), new Promise((r) => setTimeout(r, 10_000))]);
+  const token = await auth.currentUser?.getIdToken();
+  if (!token) throw new Error('signed out');
+  // Sent as plain text because Apps Script cannot answer the extra question browsers ask before sending JSON.
+  const r = await fetch(url, { method: 'POST', body: JSON.stringify({ token }), signal: AbortSignal.timeout(120_000) });
+  const answer = (await r.json()) as { ok?: boolean };
+  if (answer.ok !== true) throw new Error('calendar');
+}
+
 export const firebaseStore: Store = {
+  ...(CALENDAR ? { syncCalendar: () => syncCalendar(CALENDAR) } : {}),
   practice: false,
   subscribe(fromMonth, onData, onError) {
     let open: Map<string, DiaryCheque> | null = null;
@@ -107,9 +124,11 @@ export const firebaseStore: Store = {
     let budgets: Budgets | null = null;
     // Extra information only: the diary opens without waiting for it, and works if it cannot be read.
     let canteen: Canteen | null = null;
+    let prefs: Prefs | null = null;
+    let news: SavedNotice[] | null = null;
     const send = () => {
       if (open && recent && dealers && budgets) {
-        onData({ cheques: [...new Map([...open, ...recent]).values()], dealers, budgets, canteen });
+        onData({ cheques: [...new Map([...open, ...recent]).values()], dealers, budgets, canteen, prefs, news });
       }
     };
     const map = (s: QuerySnapshot) =>
@@ -129,6 +148,20 @@ export const firebaseStore: Store = {
         const x = s.data({ serverTimestamps: 'estimate' });
         const good = checkCanteen(x);
         canteen = x && good ? { ...good, savedAt: (x.updatedAt as Timestamp).toMillis() } : null;
+        send();
+      }, () => {}),
+      onSnapshot(doc(db, 'people', uid()), (s) => {
+        // "Not there" counts only when the server says so. The phone's own copy may simply not have it yet.
+        if (!s.exists() && s.metadata.fromCache) return;
+        const x = s.data() ?? {};
+        prefs = { theme: x.theme, soundButtons: x.soundButtons, soundResults: x.soundResults, emails: x.emails, seen: x.seen };
+        send();
+      }, () => {}),
+      onSnapshot(query(collection(db, 'notifications'), orderBy('createdAt', 'desc'), limit(60)), (s) => {
+        news = s.docs.map((d) => {
+          const x = d.data({ serverTimestamps: 'estimate' });
+          return { id: d.id, kind: x.kind, chequeId: x.chequeId, month: x.month, days: x.days, createdAt: (x.createdAt as Timestamp).toMillis() };
+        });
         send();
       }, () => {}),
       onSnapshot(collection(db, 'budgets'), (s) => {
@@ -155,5 +188,9 @@ export const firebaseStore: Store = {
   newDealerId: () => doc(collection(db, 'dealers')).id,
   async saveDealer(d) { await setDoc(doc(db, 'dealers', d.id), dealerDoc(d)); },
   async setBudget(month, cents) { await setDoc(doc(db, 'budgets', month), { budgetCents: cents, ...stamp() }); },
+  async savePrefs(p) { await setDoc(doc(db, 'people', uid()), { ...p, updatedAt: serverTimestamp() }, { merge: true }); },
+  async saveNotice({ id, kind, chequeId, month, days }) {
+    await setDoc(doc(db, 'notifications', id), { kind, chequeId, month, days, createdAt: serverTimestamp(), createdBy: uid() });
+  },
   async saveCanteen(data) { await setDoc(doc(db, 'canteen', 'analytics'), { ...data, ...stamp() }); },
 };

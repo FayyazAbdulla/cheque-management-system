@@ -23,6 +23,7 @@ A private cheque diary for one family business in Sri Lanka. The owner gives pos
 | Sign-in, rules, setup, backup | `docs/05-security-and-setup.md` |
 | What do I do next? | `docs/06-build-plan.md` |
 | How do I prove it works? | `docs/07-test-plan.md` |
+| How do cheques get into Google Calendar? | `docs/09-google-calendar.md` |
 | Later ideas. Do not build these unless asked | `docs/08-later-ideas.md` |
 
 If two files disagree: `03-business-rules.md` wins on numbers, `05-security-and-setup.md` wins on access, `02-ui-ux-spec.md` wins on look. Report the conflict.
@@ -35,18 +36,18 @@ If two files disagree: `03-business-rules.md` wins on numbers, `05-security-and-
 - Money is integer cents. Dates are `YYYY-MM-DD` strings in Sri Lanka time.
 - Totals are computed, never stored.
 - Cheques are cancelled, never deleted.
-- Light theme only. Icons come from `lucide-react`.
+- Light theme by default. Dark is chosen in Settings and lives in `tokens.css`; never write a colour in `app.css`. Icons come from `lucide-react`.
 
 To change one of these, stop and ask the owner of the repository.
 
 ## Do not
 
-- Add a server, API route, `proxy.ts`, Server Action, Cloud Function or paid service in phases 0 to 5.
+- Add a server, API route, `proxy.ts`, Server Action, Cloud Function or paid service in phases 0 to 5. One exception, agreed by the owner: `apps-script/cheque-calendar.js`, which runs free in their own Google account (`docs/09-google-calendar.md`).
 - Import `firebase-admin` anywhere under `src/`.
 - Loosen `firestore.rules` to make an error go away.
 - Use `new Date('YYYY-MM-DD')` or `toLocaleDateString()` for logic. Use the domain helpers.
 - Use floating-point rupees.
-- Block a save because the budget is exceeded. Warn, offer another date, and let him decide.
+- Block a save because the budget is exceeded. Warn, and let him decide.
 - Commit `.env.local`, service account keys, real dealer names or real cheque numbers.
 - Add a UI kit, state library or chart library. The bars are plain `div`s.
 

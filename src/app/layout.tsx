@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Anek_Latin } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { THEME_KEY } from '@/components/theme';
 import '../styles/tokens.css';
 import '../styles/app.css';
 
@@ -14,6 +15,9 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#FFFFFF' };
 
+/** Runs before the first paint, so a dark diary never flashes white. */
+const PAINT = `try{if(localStorage.getItem('${THEME_KEY}')==='dark')document.documentElement.dataset.theme='dark'}catch(e){}`;
+
 export default function Layout({ children }: { children: ReactNode }) {
-  return <html lang="en" className={anek.variable}><body>{children}</body></html>;
+  return <html lang="en" className={anek.variable} suppressHydrationWarning><body><script dangerouslySetInnerHTML={{ __html: PAINT }} />{children}</body></html>;
 }
